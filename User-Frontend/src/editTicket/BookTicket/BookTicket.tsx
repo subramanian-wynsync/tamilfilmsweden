@@ -1023,7 +1023,7 @@ const BookTicket: React.FC = () => {
                       <span className="font-bold text-[#0072ff]">{ticketType}</span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <Label className="font-semibold">Adult (SEK{ticketPrice.adult}):</Label>
+                      <Label className="font-semibold">Adult, 12 years + (SEK{ticketPrice.adult}):</Label>
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => setAdult(Math.max(adult - 1, 0))}

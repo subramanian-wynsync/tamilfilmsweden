@@ -1,3 +1,4 @@
+import { EMAIL_SENDER, EMAIL_REPLY_TO } from "./emailIdentity.js";
 import Brevo from "@getbrevo/brevo";
 
 // Initialize Brevo client
@@ -8,7 +9,8 @@ brevoClient.authentications["apiKey"].apiKey = process.env.BREVO_API_KEY;
 export const sendResetEmail = async ({ to, name, resetLink }) => {
   try {
     const emailData = {
-      sender: { name: process.env.BREVO_NAME, email: process.env.BREVO_EMAIL },
+      sender: EMAIL_SENDER,
+      replyTo: EMAIL_REPLY_TO,
       to: [{ email: to, name: name || "User" }],
       subject: "Password Reset Request",
       htmlContent: `

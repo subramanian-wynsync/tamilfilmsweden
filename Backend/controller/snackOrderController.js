@@ -1,3 +1,4 @@
+import { EMAIL_SENDER, EMAIL_REPLY_TO } from "../utils/emailIdentity.js";
 import SnackOrder from "../Models/snackOrderModel.js";
 import { Resend } from "resend";
 
@@ -288,10 +289,8 @@ export const placeSnackOrder = async (req, res) => {
     // Send email
     try {
       const emailData = {
-        sender: {
-          name: "Sweden Tamil Film",
-          email: process.env.BREVO_EMAIL,
-        },
+        sender: EMAIL_SENDER,
+        replyTo: EMAIL_REPLY_TO,
         to: [{ email: userEmail }],
 
         subject: `🎬 Booking Confirmation With Snacks — ${bookingId}`,
@@ -735,7 +734,8 @@ export const updateSnackPaymentStatus = async (req, res) => {
       };
 
       await brevoClient.sendTransacEmail({
-        sender: { name: "Sweden Tamil Film", email: process.env.BREVO_EMAIL },
+        sender: EMAIL_SENDER,
+        replyTo: EMAIL_REPLY_TO,
         to: [{ email: order.userEmail }],
         subject: `🍿 Snack Payment Confirmed — ${order.bookingId}`,
         htmlContent: `

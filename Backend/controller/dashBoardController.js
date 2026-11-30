@@ -1,4 +1,5 @@
 
+import { EMAIL_SENDER, EMAIL_REPLY_TO } from "../utils/emailIdentity.js";
 import Booking from "../Models/Booking.js";
 import Movies from "../Models/Movies.js";
 import QRCode from "qrcode";
@@ -302,10 +303,8 @@ export const updatePaymentStatus = async (req, res) => {
       // ✅ Send email via Brevo
       try {
         await brevoClient.sendTransacEmail({
-          sender: {
-            name: "Sweden Tamil Flim",
-            email: process.env.BREVO_EMAIL,
-          },
+          sender: EMAIL_SENDER,
+          replyTo: EMAIL_REPLY_TO,
           to: [{ email: booking.email }],
           subject: `✅ Payment Successful - ${booking.movieName}`,
           htmlContent: `
@@ -409,10 +408,8 @@ export const updatePaymentStatus = async (req, res) => {
 
       try {
         await brevoClient.sendTransacEmail({
-          sender: {
-            name: "Sweden Tamil Flim",
-            email: process.env.BREVO_EMAIL,
-          },
+          sender: EMAIL_SENDER,
+          replyTo: EMAIL_REPLY_TO,
           to: [{ email: booking.email }],
           subject: `✅ Payment Successful - ${booking.movieName}`,
           htmlContent: `
@@ -900,10 +897,8 @@ export const cancelBooking = async (req, res) => {
     // Send cancellation email
     try {
       await brevoClient.sendTransacEmail({
-        sender: {
-          name: "Sweden Tamil Flim",
-          email: process.env.BREVO_EMAIL,
-        },
+        sender: EMAIL_SENDER,
+        replyTo: EMAIL_REPLY_TO,
         to: [{ email: booking.email }],
         subject: `❌ Booking Cancelled - ${booking.movieName}`,
         htmlContent: `

@@ -69,7 +69,7 @@ const Contact = () => {
     {
       icon: <Mail className="w-10 h-10 text-[#00c6a7]" />,
       title: "Email Us",
-      content: ["info@tamilfilm.se"],
+      content: ["tamilfilmsweden@gmail.com"],
     },
     {
       icon: <Clock className="w-10 h-10 text-[#00c6a7]" />,

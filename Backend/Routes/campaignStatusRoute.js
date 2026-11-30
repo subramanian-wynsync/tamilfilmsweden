@@ -89,6 +89,7 @@
 // export default Campaignrouter;
 
 
+import { EMAIL_SENDER, EMAIL_REPLY_TO } from "../utils/emailIdentity.js";
 import express from "express";
 import CampaignStatus from "../Models/CampaignStatus.js";
 import CampaignMail from "../Models/campaignmail.js";
@@ -168,7 +169,8 @@ Campaignrouter.get("/unsubscribe", async (req, res) => {
     // ✅ Optional: send confirmation email via Brevo
     try {
       await brevoClient.sendTransacEmail({
-        sender: { name: "Sweden Tamil Film", email: process.env.BREVO_EMAIL},
+        sender: EMAIL_SENDER,
+        replyTo: EMAIL_REPLY_TO,
         to: [{ email }],
         subject: "You've Unsubscribed Successfully",
         htmlContent: `

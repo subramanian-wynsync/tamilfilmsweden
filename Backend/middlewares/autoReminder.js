@@ -149,6 +149,7 @@
 //   console.log("✅ Manual test reminder completed.");
 // }
 
+import { EMAIL_SENDER, EMAIL_REPLY_TO } from "../utils/emailIdentity.js";
 import cron from "node-cron";
 import Brevo from "@getbrevo/brevo";
 import Booking from "../Models/Booking.js";
@@ -172,7 +173,8 @@ function daysBetween(date1, date2) {
 async function sendMail(to, subject, html) {
   try {
     await brevoClient.sendTransacEmail({
-      sender: { name: "Sweden Tamil Movie", email: process.env.BREVO_EMAIL },
+      sender: EMAIL_SENDER,
+      replyTo: EMAIL_REPLY_TO,
       to: [{ email: to }],
       subject,
       htmlContent: html,
@@ -322,7 +324,8 @@ export async function manualTriggerAutoReminder() {
 
     if (subject && html) {
       await brevoClient.sendTransacEmail({
-        sender: { name: "MovieZone", email: process.env.BREVO_EMAIL },
+        sender: EMAIL_SENDER,
+        replyTo: EMAIL_REPLY_TO,
         to: [{ email: booking.email }],
         subject,
         htmlContent: html,

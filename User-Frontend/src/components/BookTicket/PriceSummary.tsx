@@ -12,7 +12,7 @@ const PriceSummary: React.FC<Props> = ({ adult, kids, ticketPrice, totalSeatsSel
   return (
     <div className="space-y-6 border-2 border-border rounded-lg p-4 sm:p-6">
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
-        <label className="text-lg font-semibold">Adult (SEK{ticketPrice.adult})</label>
+        <label className="text-lg font-semibold">Adult, 12 years + (SEK{ticketPrice.adult})</label>
         <div className="text-lg">{adult}</div>
       </div>
 

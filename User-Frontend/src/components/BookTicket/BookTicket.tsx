@@ -1445,7 +1445,7 @@ const BookTicket: React.FC = () => {
                 {ticketType && (
                   <div className="space-y-4 border-2 border-border p-4 rounded-lg">
                     <div className="flex justify-between items-center">
-                      <Label>Adult (SEK{ticketPrice.adult})</Label>
+                      <Label>Adult, 12 years + (SEK{ticketPrice.adult})</Label>
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => updateCount("adult", -1)}

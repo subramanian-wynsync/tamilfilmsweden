@@ -26,7 +26,7 @@ const Footer = () => {
         <ul className="space-y-3">
           <li className="flex items-center gap-3 text-sm text-white/50">
             <Mail className="w-4 h-4 flex-shrink-0" />
-            <span>info@tamilfilm.se</span>
+            <span>tamilfilmsweden@gmail.com</span>
           </li>
           <li className="flex items-center gap-3 text-sm text-white/50">
             <Phone className="w-4 h-4 flex-shrink-0" />

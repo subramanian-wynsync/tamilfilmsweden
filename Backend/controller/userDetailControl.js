@@ -1,3 +1,4 @@
+import { EMAIL_SENDER, EMAIL_REPLY_TO } from "../utils/emailIdentity.js";
 import Booking from "../Models/Booking.js";
 import Movie from "../Models/Movies.js";
 import multer from "multer";
@@ -350,7 +351,8 @@ export const addBooking = async (req, res) => {
       // 🧩 Step 12: Send confirmation email
       try {
         const emailData = {
-          sender: { name: "Sweden Tamil Flim", email: process.env.BREVO_EMAIL },
+          sender: EMAIL_SENDER,
+          replyTo: EMAIL_REPLY_TO,
           to: [{ email }],
           subject: `🎬 Your Sweden Tamil Flim Booking Confirmation — ${bookingId}`,
           htmlContent: `
@@ -862,7 +864,8 @@ export const addMovie = async (req, res) => {
       for (const user of subscribedUsers) {
         try {
           await brevoClient.sendTransacEmail({
-            sender: { name: "Sweden Tamil Film", email: process.env.BREVO_EMAIL },
+            sender: EMAIL_SENDER,
+            replyTo: EMAIL_REPLY_TO,
             to: [{ email: user.email }],
             subject: `🎬 New Movie Released: ${title}`,
             htmlContent: `
@@ -1268,7 +1271,8 @@ export const resendLastMovieCampaign = async (req, res) => {
     for (const user of subscribedUsers) {
       try {
         await brevoClient.sendTransacEmail({
-          sender: { name: "Sweden Tamil Film", email: process.env.BREVO_EMAIL },
+          sender: EMAIL_SENDER,
+          replyTo: EMAIL_REPLY_TO,
           to: [{ email: user.email }],
           subject: `🎬 New Movie Released: ${lastMovie.title}`,
           htmlContent: `

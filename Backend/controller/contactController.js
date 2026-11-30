@@ -25,6 +25,7 @@
 //   }
 // };
 
+import { EMAIL_SENDER, EMAIL_REPLY_TO } from "../utils/emailIdentity.js";
 import Brevo from "@getbrevo/brevo";
 
 const brevoClient = new Brevo.TransactionalEmailsApi();
@@ -41,7 +42,8 @@ export const sendContactEmail = async (req, res) => {
 
   try {
     const emailData = {
-      sender: { name: "Sweden Tamil Flim", email: process.env.BREVO_EMAIL }, // verified sender
+      sender: EMAIL_SENDER,
+      replyTo: EMAIL_REPLY_TO,
       to: [{ email: "tamilfilmsweden@gmail.com", name: "Sweden Tamil Flim Team" }],
       subject: `📩 New message from ${name}`,
       htmlContent: `
