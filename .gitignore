@@ -1,0 +1,15 @@
+# Dependencies & builds
+node_modules/
+dist/
+.netlify
+
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*service-account*.json
+
+# Runtime data (uploaded posters, generated tickets with customer data)
+Backend/uploads/*
+!Backend/uploads/.gitkeep
+Backend/shows/
