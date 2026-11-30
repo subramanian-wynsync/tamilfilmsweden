@@ -53,6 +53,7 @@ interface Booking {
   paidAt?: string; // ✅ ADD THIS
   ticketNumber?: number;
   assignTo?: string;
+  createdAt?: string;
 }
 
 interface BookingStats {
@@ -2841,7 +2842,41 @@ const Dashboard = () => {
                         </div>
                         <div>
                           <p className="text-xs text-gray-500">Bank Sent By</p>
-                          <p className="font-bold">{originalBooking.BankDetailSendBy || "—"}</p>
+                          {originalBooking.BankDetailSendBy && originalBooking.BankDetailSendBy !== "Unpaid" ? (
+                            <select
+                              value={originalBooking.BankDetailSendBy}
+                              onChange={async (e) => {
+                                const value = e.target.value;
+                                const prevBookings = bookings;
+                                const prevAll = allBookings;
+                                const patch = (list: Booking[]) =>
+                                  list.map((bk) =>
+                                    bk.bookingId === originalBooking.bookingId ? { ...bk, BankDetailSendBy: value } : bk
+                                  );
+                                setBookings(patch(bookings));
+                                setAllBookings(patch(allBookings));
+                                try {
+                                  await axios.put(
+                                    `${backendurl}/dashboard/booking/${originalBooking.bookingId}/bank-sender`,
+                                    { BankDetailSendBy: value }
+                                  );
+                                  toast.success(`Bank sender changed to ${value}`);
+                                } catch (err) {
+                                  console.error("Failed to update bank sender:", err);
+                                  toast.error("Could not change bank sender");
+                                  setBookings(prevBookings);
+                                  setAllBookings(prevAll);
+                                }
+                              }}
+                              className="w-full border rounded-md px-2 py-1 text-sm font-bold bg-white"
+                            >
+                              {["Keerthi", "Rangan", "Peter", "Kathisen", "Scan Chitram", "Bank", "VS"].map((n) => (
+                                <option key={n} value={n}>{n}</option>
+                              ))}
+                            </select>
+                          ) : (
+                            <p className="font-bold">{originalBooking.BankDetailSendBy || "—"}</p>
+                          )}
                         </div>
                         <div>
                           <p className="text-xs text-gray-500">Paid At</p>
@@ -2849,6 +2884,17 @@ const Dashboard = () => {
                             {originalBooking.paidAt
                               ? new Date(originalBooking.paidAt).toLocaleString("en-SE", {
                                 day: "numeric", month: "short", year: "numeric",
+                                hour: "2-digit", minute: "2-digit",
+                              })
+                              : "—"}
+                          </p>
+                        </div>
+                        <div className="col-span-2">
+                          <p className="text-xs text-gray-500">Booked On (customer booking date & time)</p>
+                          <p className="font-bold">
+                            {originalBooking.createdAt
+                              ? new Date(originalBooking.createdAt).toLocaleString("en-SE", {
+                                weekday: "short", day: "numeric", month: "short", year: "numeric",
                                 hour: "2-digit", minute: "2-digit",
                               })
                               : "—"}

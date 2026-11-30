@@ -11,7 +11,8 @@ import {
   getBookingStats, // NEW: Import the new function
   deleteBooking,
   updateAssignTo,
-  updateComment
+  updateComment,
+  updateBankSender
 } from '../controller/dashBoardController.js';
 import { getOverallYearRevenue } from '../controller/overallYearRevenue.controller.js';
 
@@ -33,6 +34,7 @@ dashboardRouter.get("/overall-year-revenue", getOverallYearRevenue);
 dashboardRouter.delete("/booking/:bookingId/delete", deleteBooking);
 dashboardRouter.put('/booking/:bookingId/assign', updateAssignTo);
 dashboardRouter.put('/booking/:bookingId/comment', updateComment);
+dashboardRouter.put('/booking/:bookingId/bank-sender', updateBankSender);
 
 // Year revenue endpoint
 dashboardRouter.get("/yearrevenue", async (req, res) => {

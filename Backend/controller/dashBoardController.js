@@ -1147,3 +1147,37 @@ export const updateComment = async (req, res) => {
     });
   }
 };
+
+// Correct who sent the bank details on a booking (e.g. Keerthi -> Kathisen) without touching payment status.
+export const BANK_SENDERS = ["Keerthi", "Rangan", "Peter", "Kathisen", "Scan Chitram", "Bank", "VS"];
+
+export const updateBankSender = async (req, res) => {
+  try {
+    const { bookingId } = req.params;
+    const { BankDetailSendBy } = req.body;
+    if (!BANK_SENDERS.includes(BankDetailSendBy)) {
+      return res.status(400).json({ success: false, message: `Must be one of: ${BANK_SENDERS.join(", ")}` });
+    }
+    const booking = await Booking.findOneAndUpdate(
+      { bookingId },
+      {
+        $set: { BankDetailSendBy },
+        $push: {
+          paymentCommentHistory: {
+            comment: `Bank sender corrected to ${BankDetailSendBy}`,
+            collectorType: "Admin",
+            collectorId: "admin",
+            status: "bank-sender-updated",
+            time: new Date(),
+          },
+        },
+      },
+      { new: true }
+    );
+    if (!booking) return res.status(404).json({ success: false, message: "Booking not found" });
+    return res.json({ success: true, data: { bookingId, BankDetailSendBy: booking.BankDetailSendBy } });
+  } catch (error) {
+    console.error("❌ Error updating bank sender:", error);
+    return res.status(500).json({ success: false, message: "Failed to update bank sender" });
+  }
+};
