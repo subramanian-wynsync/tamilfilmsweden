@@ -1,4 +1,5 @@
 
+import { EMAIL_SENDER, EMAIL_REPLY_TO } from "../utils/emailIdentity.js";
 import Booking from "../Models/Booking.js";
 import Movies from "../Models/Movies.js";
 import QRCode from "qrcode";
@@ -7,6 +8,7 @@ import Brevo from "@getbrevo/brevo";
 import mongoose from "mongoose";
 
 import SnackOrder from "../Models/snackOrderModel.js"
+import { resolveUnitPrices, computeTotal } from "../utils/pricing.js";
 
 // Delete booking permanently with snack orders
 export const deleteBooking = async (req, res) => {
@@ -302,10 +304,8 @@ export const updatePaymentStatus = async (req, res) => {
       // ✅ Send email via Brevo
       try {
         await brevoClient.sendTransacEmail({
-          sender: {
-            name: "Sweden Tamil Flim",
-            email: process.env.BREVO_EMAIL,
-          },
+          sender: EMAIL_SENDER,
+          replyTo: EMAIL_REPLY_TO,
           to: [{ email: booking.email }],
           subject: `✅ Payment Successful - ${booking.movieName}`,
           htmlContent: `
@@ -409,10 +409,8 @@ export const updatePaymentStatus = async (req, res) => {
 
       try {
         await brevoClient.sendTransacEmail({
-          sender: {
-            name: "Sweden Tamil Flim",
-            email: process.env.BREVO_EMAIL,
-          },
+          sender: EMAIL_SENDER,
+          replyTo: EMAIL_REPLY_TO,
           to: [{ email: booking.email }],
           subject: `✅ Payment Successful - ${booking.movieName}`,
           htmlContent: `
@@ -900,10 +898,8 @@ export const cancelBooking = async (req, res) => {
     // Send cancellation email
     try {
       await brevoClient.sendTransacEmail({
-        sender: {
-          name: "Sweden Tamil Flim",
-          email: process.env.BREVO_EMAIL,
-        },
+        sender: EMAIL_SENDER,
+        replyTo: EMAIL_REPLY_TO,
         to: [{ email: booking.email }],
         subject: `❌ Booking Cancelled - ${booking.movieName}`,
         htmlContent: `
@@ -1150,5 +1146,268 @@ export const updateComment = async (req, res) => {
       message: "Failed to update comment",
       error: error.message
     });
+  }
+};
+
+// Correct who sent the bank details on a booking (e.g. Keerthi -> Kathisen) without touching payment status.
+export const BANK_SENDERS = ["Keerthi", "Rangan", "Peter", "Kathisen", "Scan Chitram", "Bank", "VS"];
+
+export const updateBankSender = async (req, res) => {
+  try {
+    const { bookingId } = req.params;
+    const { BankDetailSendBy } = req.body;
+    if (!BANK_SENDERS.includes(BankDetailSendBy)) {
+      return res.status(400).json({ success: false, message: `Must be one of: ${BANK_SENDERS.join(", ")}` });
+    }
+    const booking = await Booking.findOneAndUpdate(
+      { bookingId },
+      {
+        $set: { BankDetailSendBy },
+        $push: {
+          paymentCommentHistory: {
+            comment: `Bank sender corrected to ${BankDetailSendBy}`,
+            collectorType: "Admin",
+            collectorId: "admin",
+            status: "bank-sender-updated",
+            time: new Date(),
+          },
+        },
+      },
+      { new: true }
+    );
+    if (!booking) return res.status(404).json({ success: false, message: "Booking not found" });
+    return res.json({ success: true, data: { bookingId, BankDetailSendBy: booking.BankDetailSendBy } });
+  } catch (error) {
+    console.error("❌ Error updating bank sender:", error);
+    return res.status(500).json({ success: false, message: "Failed to update bank sender" });
+  }
+};
+
+// ─────────────────────────────────────────────────────────────
+// Admin: Cancel Booking (soft cancel — keeps customer data & history)
+// Seats become bookable again because seat availability excludes isCancelled bookings.
+// ─────────────────────────────────────────────────────────────
+export const adminCancelBooking = async (req, res) => {
+  try {
+    const { bookingId } = req.params;
+    const adminName = (req.body?.adminName || "Admin").toString().slice(0, 80);
+
+    const booking = await Booking.findOne({ bookingId });
+    if (!booking) return res.status(404).json({ success: false, message: "Booking not found" });
+    if (booking.isCancelled) {
+      return res.status(400).json({ success: false, message: "This booking is already cancelled" });
+    }
+
+    const now = new Date();
+    const previousStatus = booking.paymentStatus;
+    booking.isCancelled = true;
+    booking.cancelledAt = now;
+    booking.cancelledBy = adminName;
+    booking.statusBeforeCancel = previousStatus;
+    booking.paymentStatus = "cancelled";
+    booking.paymentCommentHistory.push({
+      comment: `Booking cancelled by ${adminName} (was ${previousStatus})`,
+      collectorType: "Admin",
+      collectorId: "admin",
+      status: "cancelled",
+      time: now,
+    });
+    await booking.save();
+
+    let snackOrdersUpdated = 0;
+    try {
+      const r = await SnackOrder.updateMany(
+        { bookingId },
+        { isCancelled: true, cancelledAt: now, cancelledBy: adminName }
+      );
+      snackOrdersUpdated = r.modifiedCount;
+    } catch (e) {
+      console.error("Error cancelling snack orders:", e);
+    }
+
+    return res.json({
+      success: true,
+      message: "Booking cancelled. Seats are available again.",
+      data: {
+        bookingId,
+        cancelledAt: now,
+        cancelledBy: adminName,
+        statusBeforeCancel: previousStatus,
+        seatsFreed: booking.seatNumbers.length,
+        snackOrdersUpdated,
+      },
+    });
+  } catch (error) {
+    console.error("❌ Admin cancel failed:", error);
+    return res.status(500).json({ success: false, message: "Failed to cancel booking" });
+  }
+};
+
+// ─────────────────────────────────────────────────────────────
+// Admin: Send Payment Reminder (only for pending, non-cancelled bookings)
+// ─────────────────────────────────────────────────────────────
+const escapeHtml = (v = "") =>
+  String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+export const sendPaymentReminder = async (req, res) => {
+  try {
+    const { bookingId } = req.params;
+    const adminName = (req.body?.adminName || "Admin").toString().slice(0, 80);
+
+    const booking = await Booking.findOne({ bookingId });
+    if (!booking) return res.status(404).json({ success: false, message: "Booking not found" });
+    if (booking.isCancelled || booking.paymentStatus !== "pending") {
+      return res.status(400).json({
+        success: false,
+        message: "Reminders can only be sent for bookings with Pending Payment status",
+      });
+    }
+
+    const movie = escapeHtml(booking.movieName);
+    const movieUpper = escapeHtml(String(booking.movieName || "").toUpperCase());
+    const showDate = new Date(booking.date).toLocaleDateString("en-GB", {
+      weekday: "short", day: "numeric", month: "short", year: "numeric",
+    });
+    const seats = (booking.seatNumbers || []).map((s) => `Row ${s.row}, Seat ${s.seat}`).join(", ");
+
+    await brevoClient.sendTransacEmail({
+      sender: EMAIL_SENDER,
+      replyTo: EMAIL_REPLY_TO,
+      to: [{ email: booking.email, name: booking.name }],
+      subject: `Payment Reminder – ${movieUpper} Movie Tickets`,
+      htmlContent: `
+        <div style="font-family: Arial, sans-serif; background:#f6f9fc; padding:20px;">
+          <div style="max-width:620px; margin:0 auto; background:#fff; border-radius:10px; padding:28px; color:#333; line-height:1.6;">
+            <p>Dear Customer,</p>
+            <p>We have not yet received your payment for your reserved tickets for the movie <strong>${movieUpper}</strong>.</p>
+            <div style="background:#f8f9fa; padding:14px 18px; border-radius:8px; margin:16px 0;">
+              <p style="margin:4px 0;"><strong>Booking reference:</strong> ${escapeHtml(booking.bookingId)}</p>
+              <p style="margin:4px 0;"><strong>Movie:</strong> ${movie}</p>
+              <p style="margin:4px 0;"><strong>Date:</strong> ${showDate} &nbsp; <strong>Time:</strong> ${escapeHtml(booking.timing)}</p>
+              <p style="margin:4px 0;"><strong>Seats:</strong> ${escapeHtml(seats || "—")}</p>
+              <p style="margin:4px 0;"><strong>Amount due:</strong> SEK ${Number(booking.totalAmount || 0).toFixed(2)}</p>
+            </div>
+            <p>We kindly request you to complete your payment as soon as possible. This will help us organize the screening more efficiently and avoid last-minute delays or issues at the cinema.</p>
+            <p>If you no longer wish to attend the screening, please cancel your booking as soon as possible so that we can offer the tickets to other customers who are waiting for available seats.</p>
+            <p>We appreciate your understanding and cooperation.</p>
+            <p>Thank you in advance! 🙏</p>
+            <p>Best regards,<br/>Sweden Tamil Film<br/>
+              <a href="https://www.tamilfilm.se">www.tamilfilm.se</a><br/>
+              <a href="mailto:tamilfilmsweden@gmail.com">tamilfilmsweden@gmail.com</a></p>
+          </div>
+        </div>`,
+    });
+
+    const now = new Date();
+    booking.paymentReminderSentAt = now;
+    booking.paymentReminderSentBy = adminName;
+    booking.paymentReminderCount = (booking.paymentReminderCount || 0) + 1;
+    booking.paymentCommentHistory.push({
+      comment: `Payment reminder email sent by ${adminName}`,
+      collectorType: "Admin",
+      collectorId: "admin",
+      status: "payment-reminder",
+      time: now,
+    });
+    await booking.save();
+
+    return res.json({
+      success: true,
+      message: `Payment reminder sent to ${booking.email}`,
+      data: {
+        bookingId,
+        paymentReminderSentAt: now,
+        paymentReminderCount: booking.paymentReminderCount,
+      },
+    });
+  } catch (error) {
+    console.error("❌ Payment reminder failed:", error);
+    return res.status(500).json({ success: false, message: "Could not send payment reminder" });
+  }
+};
+
+// ─────────────────────────────────────────────────────────────
+// Admin: change ticket types (Adult ↔ Extra Seat) and recalculate price
+// ─────────────────────────────────────────────────────────────
+export const updateTicketTypes = async (req, res) => {
+  try {
+    const { bookingId } = req.params;
+    const adult = Number(req.body?.adult);
+    const kids = Number(req.body?.kids);
+    const adminName = (req.body?.adminName || "Admin").toString().slice(0, 80);
+
+    const booking = await Booking.findOne({ bookingId });
+    if (!booking) return res.status(404).json({ success: false, message: "Booking not found" });
+    if (booking.isCancelled) return res.status(400).json({ success: false, message: "Booking is cancelled" });
+
+    const seatCount = booking.seatNumbers?.length || booking.totalSeatsSelected || 0;
+    if (!Number.isInteger(adult) || !Number.isInteger(kids) || adult < 0 || kids < 0 || adult + kids !== seatCount) {
+      return res.status(400).json({
+        success: false,
+        message: `Adult + Extra must equal the ${seatCount} booked seat(s)`,
+      });
+    }
+
+    let prices;
+    try {
+      prices = await resolveUnitPrices(booking);
+    } catch (e) {
+      return res.status(e.status || 400).json({ success: false, message: e.message });
+    }
+
+    const previousTotal = Number(booking.totalAmount) || 0;
+    const newTotal = computeTotal(adult, kids, prices);
+    const difference = newTotal - previousTotal;
+    const isPaid = booking.paymentStatus === "paid";
+
+    booking.adult = adult;
+    booking.kids = kids;
+    booking.totalAmount = newTotal;
+    if (isPaid) booking.balanceDue = (Number(booking.balanceDue) || 0) + difference;
+    booking.paymentCommentHistory.push({
+      comment:
+        `Ticket types changed by ${adminName}: ${adult} Adult / ${kids} Extra, ` +
+        `total SEK ${previousTotal} → SEK ${newTotal}` +
+        (isPaid && difference !== 0
+          ? difference > 0 ? ` (customer owes SEK ${difference})` : ` (refund SEK ${-difference})`
+          : ""),
+      collectorType: "Admin",
+      collectorId: "admin",
+      status: booking.paymentStatus,
+      time: new Date(),
+    });
+    await booking.save();
+
+    return res.json({
+      success: true,
+      message: "Ticket types updated",
+      data: {
+        bookingId,
+        adult,
+        kids,
+        adultPrice: prices.adultPrice,
+        kidsPrice: prices.kidsPrice,
+        previousTotal,
+        totalAmount: newTotal,
+        difference,
+        balanceDue: booking.balanceDue,
+        paymentStatus: booking.paymentStatus,
+      },
+    });
+  } catch (error) {
+    console.error("❌ Ticket type update failed:", error);
+    return res.status(500).json({ success: false, message: "Failed to update ticket types" });
+  }
+};
+
+// Prices for a booking's show, so the admin UI can preview a ticket-type change.
+export const getBookingUnitPrices = async (req, res) => {
+  try {
+    const booking = await Booking.findOne({ bookingId: req.params.bookingId });
+    if (!booking) return res.status(404).json({ success: false, message: "Booking not found" });
+    const prices = await resolveUnitPrices(booking);
+    return res.json({ success: true, data: prices });
+  } catch (e) {
+    return res.status(e.status || 500).json({ success: false, message: e.message });
   }
 };

@@ -1023,7 +1023,7 @@ const BookTicket: React.FC = () => {
                       <span className="font-bold text-[#0072ff]">{ticketType}</span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <Label className="font-semibold">Adult (SEK{ticketPrice.adult}):</Label>
+                      <Label className="font-semibold">Adult, 12 years + (SEK{ticketPrice.adult}):</Label>
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => setAdult(Math.max(adult - 1, 0))}
@@ -1276,19 +1276,26 @@ const BookTicket: React.FC = () => {
             </p>
 
             <ol className="space-y-3 text-sm text-foreground">
-              <li>1. All ticket sales are final. No refunds or exchanges will be issued.</li>
-              <li>2. You must arrive at least 15 minutes before the showtime.</li>
-              <li>3. The cinema reserves the right to refuse admission.</li>
-              <li>4. Smoking, vaping, and the use of electronic cigarettes are strictly prohibited.</li>
-              <li>5. Recording of the film is strictly prohibited and may result in legal action.</li>
-              <li>6. Outside food and drinks are not permitted in the cinema.</li>
-              <li>7. The management reserves the right to cancel or modify shows without prior notice.</li>
-              <li>8. In case of cancellation, tickets will be refunded or exchanged as per cinema policy.</li>
-              <li>9. You are responsible for your personal belongings.</li>
-              <li>10. By providing your email and phone number, you agree to receive booking confirmations and promotional offers.</li>
-              <li>11. Theater selection is final and cannot be changed after booking.</li>
-              <li>12. Tickets are valid only for the selected theater location.</li>
+              <li>1. A booking is confirmed once payment has been received and a confirmation has been issued. Unpaid bookings stay as Pending Payment.</li>
+              <li>2. If you choose to pay later, payment must be made within 48 hours of booking (or before the screening if it is less than 48 hours away).</li>
+              <li>3. Cancellations and refunds can be requested by email to tamilfilmsweden@gmail.com at least 48 hours before the screening. Cancellations within 48 hours are generally not refunded.</li>
+              <li>4. Unpaid bookings may be cancelled after the payment deadline and the seats released.</li>
+              <li>5. Wrong ticket category? Contact us to request a correction; any price difference is paid or refunded.</li>
+              <li>6. Please arrive at least 30 minutes before the movie starts and bring your QR code from the booking confirmation email.</li>
+              <li>7. Outside food and drinks are not permitted inside the cinema.</li>
+              <li>8. Your personal data is handled under GDPR as described in our Privacy Policy.</li>
+              <li>9. These terms do not affect your mandatory rights under Swedish consumer protection law.</li>
             </ol>
+            <p className="text-sm">
+              Read the full{" "}
+              <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-[#0072ff] underline">
+                Terms &amp; Conditions
+              </a>{" "}
+              and{" "}
+              <a href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="text-[#0072ff] underline">
+                Privacy Policy
+              </a>.
+            </p>
           </div>
 
           <DialogFooter>

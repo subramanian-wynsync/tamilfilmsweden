@@ -42,6 +42,7 @@ const Snacksdistrubute = lazy(() => import("./components/Snacks/Snacksdistrubute
 const Manage = lazy(() => import("./pages/Manage"));
 const PasswordSection = lazy(() => import("./pages/PasswordSection"));
 const Collector = lazy(() => import("./pages/Collector"));
+const Analytics = lazy(() => import("./pages/Analytics"));
 
 const ProtectedRoute = lazy(() => import("./components/ProtectedRoute"));
 const PermissionRoute = lazy(() => import("./components/PermissionRoute"));
@@ -183,6 +184,17 @@ const App = () => {
                     <Suspense fallback={<LoadingFallback />}>
                       <ProtectedRoute allowedRoles={["admin"]}>
                         <Contact />
+                      </ProtectedRoute>
+                    </Suspense>
+                  }
+                />
+
+                <Route
+                  path="/analytics"
+                  element={
+                    <Suspense fallback={<LoadingFallback />}>
+                      <ProtectedRoute allowedRoles={["admin"]}>
+                        <Analytics />
                       </ProtectedRoute>
                     </Suspense>
                   }

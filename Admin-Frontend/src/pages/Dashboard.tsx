@@ -53,6 +53,16 @@ interface Booking {
   paidAt?: string; // ✅ ADD THIS
   ticketNumber?: number;
   assignTo?: string;
+  createdAt?: string;
+  movieName?: string;
+  movieId?: string;
+  isCancelled?: boolean;
+  cancelledAt?: string;
+  cancelledBy?: string;
+  statusBeforeCancel?: string;
+  paymentReminderSentAt?: string;
+  paymentReminderCount?: number;
+  balanceDue?: number;
 }
 
 interface BookingStats {
@@ -197,6 +207,7 @@ const Dashboard = () => {
   const [editingCommentBooking, setEditingCommentBooking] = useState<any>(null);
   const [commentText, setCommentText] = useState("");
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
+  const [, setShowFullComment] = useState(false);
 
 
   // Add these helper functions
@@ -210,6 +221,68 @@ const Dashboard = () => {
     setToastMessage(message);
     setShowErrorToast(true);
     setTimeout(() => setShowErrorToast(false), 3000);
+  };
+
+  // ── Admin: Cancel Booking (keeps data, frees seats) ─────────────
+  const [bookingActionBusy, setBookingActionBusy] = useState<string | null>(null);
+  const adminDisplayName = () =>
+    sessionStorage.getItem("username") || sessionStorage.getItem("name") || "Admin";
+
+  const patchBookingLocally = (bookingId: string, patch: Partial<Booking>) => {
+    const apply = (list: Booking[]) =>
+      list.map((bk) => (bk.bookingId === bookingId ? { ...bk, ...patch } : bk));
+    setBookings((prev) => apply(prev));
+    setAllBookings((prev) => apply(prev));
+  };
+
+  const handleAdminCancelBooking = async (bookingId: string, customerName?: string) => {
+    const ok = window.confirm(
+      `Cancel booking ${bookingId}${customerName ? ` for ${customerName}` : ""}?\n\n` +
+        "The customer's details and booking history are kept, the status becomes Cancelled, " +
+        "and the seats become available for new bookings.",
+    );
+    if (!ok) return false;
+    setBookingActionBusy(bookingId);
+    try {
+      const res = await axios.put(`${backendurl}/dashboard/booking/${bookingId}/cancel`, {
+        adminName: adminDisplayName(),
+      });
+      const d = res.data?.data || {};
+      patchBookingLocally(bookingId, {
+        isCancelled: true,
+        paymentStatus: "cancelled",
+        cancelledAt: d.cancelledAt,
+        cancelledBy: d.cancelledBy,
+        statusBeforeCancel: d.statusBeforeCancel,
+      });
+      toast.success(`Booking ${bookingId} cancelled — seats released`);
+      return true;
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Could not cancel booking");
+      return false;
+    } finally {
+      setBookingActionBusy(null);
+    }
+  };
+
+  // ── Admin: Send Payment Reminder (pending bookings only) ────────
+  const handleSendPaymentReminder = async (bookingId: string) => {
+    setBookingActionBusy(bookingId);
+    try {
+      const res = await axios.post(`${backendurl}/dashboard/booking/${bookingId}/payment-reminder`, {
+        adminName: adminDisplayName(),
+      });
+      const d = res.data?.data || {};
+      patchBookingLocally(bookingId, {
+        paymentReminderSentAt: d.paymentReminderSentAt,
+        paymentReminderCount: d.paymentReminderCount,
+      });
+      toast.success(res.data?.message || "Payment reminder sent");
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Could not send payment reminder");
+    } finally {
+      setBookingActionBusy(null);
+    }
   };
 
   const fetchCancelledTickets = async (movieId: string, movieName: string) => {
@@ -915,17 +988,15 @@ const Dashboard = () => {
 
     // Apply collector filter
     if (selectedCollector !== "All") {
-      if (selectedCollector === "Online") {
-        filtered = filtered.filter((b) => b.collectorChangedFrom === "Online");
-      } else if (selectedCollector === "videoSpeed") {
-        filtered = filtered.filter(
-          (b) => b.collectorChangedFrom === "videoSpeed",
-        );
-      } else {
-        filtered = filtered.filter(
-          (b) => b.collectorChangedFrom === selectedCollector,
-        );
-      }
+      // Normalise spellings ("online"/"Online"/"Admin", "video speed"/"videoSpeed")
+      const methodKey = (v?: string) => {
+        const l = (v || "").toLowerCase().replace(/\s+/g, "");
+        if (l === "online" || l === "admin") return "online";
+        if (l === "videospeed" || l === "video") return "videospeed";
+        return l;
+      };
+      const wanted = methodKey(selectedCollector);
+      filtered = filtered.filter((b) => methodKey(b.collectorChangedFrom || b.ticketType) === wanted);
     }
 
     // Apply account type filter
@@ -1647,11 +1718,16 @@ const Dashboard = () => {
                   </div>
                 </div>
 
-                {showOnlyAvailableMovies && allMovies.length > 0 && (
+                {allMovies.length > 0 && (
                   <button
                     onClick={() => {
-                      setSelectedMovieForCancelled({ _id: "current", title: "All Current Movies" });
-                      fetchCancelledTickets("current", "All");
+                      if (showOnlyAvailableMovies) {
+                        setSelectedMovieForCancelled({ _id: "current", title: "All Current Movies" });
+                        fetchCancelledTickets("current", "All");
+                      } else {
+                        setSelectedMovieForCancelled({ _id: "All", title: "All Movies" });
+                        fetchCancelledTickets("All", "All");
+                      }
                       setShowCancelledTicketsModal(true);
                     }}
                     className="flex items-center gap-2 px-3 py-2 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg text-sm transition"
@@ -1815,6 +1891,7 @@ const Dashboard = () => {
                   <option value="All">All</option>
                   <option value="pending">Pending</option>
                   <option value="paid">Paid</option>
+                  <option value="cancelled">Cancelled</option>
                 </select>
               </div>
 
@@ -2841,7 +2918,41 @@ const Dashboard = () => {
                         </div>
                         <div>
                           <p className="text-xs text-gray-500">Bank Sent By</p>
-                          <p className="font-bold">{originalBooking.BankDetailSendBy || "—"}</p>
+                          {originalBooking.BankDetailSendBy && originalBooking.BankDetailSendBy !== "Unpaid" ? (
+                            <select
+                              value={originalBooking.BankDetailSendBy}
+                              onChange={async (e) => {
+                                const value = e.target.value;
+                                const prevBookings = bookings;
+                                const prevAll = allBookings;
+                                const patch = (list: Booking[]) =>
+                                  list.map((bk) =>
+                                    bk.bookingId === originalBooking.bookingId ? { ...bk, BankDetailSendBy: value } : bk
+                                  );
+                                setBookings(patch(bookings));
+                                setAllBookings(patch(allBookings));
+                                try {
+                                  await axios.put(
+                                    `${backendurl}/dashboard/booking/${originalBooking.bookingId}/bank-sender`,
+                                    { BankDetailSendBy: value }
+                                  );
+                                  toast.success(`Bank sender changed to ${value}`);
+                                } catch (err) {
+                                  console.error("Failed to update bank sender:", err);
+                                  toast.error("Could not change bank sender");
+                                  setBookings(prevBookings);
+                                  setAllBookings(prevAll);
+                                }
+                              }}
+                              className="w-full border rounded-md px-2 py-1 text-sm font-bold bg-white"
+                            >
+                              {["Keerthi", "Rangan", "Peter", "Kathisen", "Scan Chitram", "Bank", "VS"].map((n) => (
+                                <option key={n} value={n}>{n}</option>
+                              ))}
+                            </select>
+                          ) : (
+                            <p className="font-bold">{originalBooking.BankDetailSendBy || "—"}</p>
+                          )}
                         </div>
                         <div>
                           <p className="text-xs text-gray-500">Paid At</p>
@@ -2849,6 +2960,24 @@ const Dashboard = () => {
                             {originalBooking.paidAt
                               ? new Date(originalBooking.paidAt).toLocaleString("en-SE", {
                                 day: "numeric", month: "short", year: "numeric",
+                                hour: "2-digit", minute: "2-digit",
+                              })
+                              : "—"}
+                          </p>
+                        </div>
+                        {!!originalBooking.balanceDue && (
+                          <div className={`col-span-2 rounded-md px-2 py-1 font-semibold ${originalBooking.balanceDue > 0 ? "bg-orange-100 text-orange-700" : "bg-green-100 text-green-700"}`}>
+                            {originalBooking.balanceDue > 0
+                              ? `Customer owes SEK ${originalBooking.balanceDue.toFixed(2)} after a ticket change`
+                              : `Refund due to customer: SEK ${Math.abs(originalBooking.balanceDue).toFixed(2)}`}
+                          </div>
+                        )}
+                        <div className="col-span-2">
+                          <p className="text-xs text-gray-500">Booked On (customer booking date & time)</p>
+                          <p className="font-bold">
+                            {originalBooking.createdAt
+                              ? new Date(originalBooking.createdAt).toLocaleString("en-SE", {
+                                weekday: "short", day: "numeric", month: "short", year: "numeric",
                                 hour: "2-digit", minute: "2-digit",
                               })
                               : "—"}
@@ -2979,6 +3108,61 @@ const Dashboard = () => {
                     </button>
                   )}
                 </div>
+
+                {/* Reminder + Cancel actions */}
+                {(() => {
+                  const ob = bookings.find((b) => b.bookingId === selectedSeatBooking.bookingId)
+                    || allBookings.find((b) => b.bookingId === selectedSeatBooking.bookingId);
+                  if (!ob) return null;
+                  if (ob.isCancelled || ob.paymentStatus === "cancelled") {
+                    return (
+                      <div className="mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">
+                        <p className="font-bold">CANCELLED</p>
+                        <p>
+                          {ob.cancelledBy ? `By ${ob.cancelledBy}` : ""}
+                          {ob.cancelledAt ? ` on ${new Date(ob.cancelledAt).toLocaleString("en-SE", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}` : ""}
+                        </p>
+                      </div>
+                    );
+                  }
+                  const isPending = ob.paymentStatus?.toLowerCase() === "pending";
+                  const busy = bookingActionBusy === ob.bookingId;
+                  return (
+                    <div className="mt-3 space-y-2">
+                      {isPending && (
+                        <>
+                          <button
+                            disabled={busy}
+                            onClick={() => handleSendPaymentReminder(ob.bookingId)}
+                            className="w-full py-2.5 bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white font-bold rounded-lg transition"
+                          >
+                            {busy ? "Sending…" : ob.paymentReminderSentAt ? "Send Payment Reminder Again" : "Send Payment Reminder"}
+                          </button>
+                          <p className="text-xs text-gray-500 text-center">
+                            {ob.paymentReminderSentAt
+                              ? `Reminder sent ${ob.paymentReminderCount || 1}× · last ${new Date(ob.paymentReminderSentAt).toLocaleString("en-SE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`
+                              : "No payment reminder sent yet"}
+                          </p>
+                        </>
+                      )}
+                      {sessionStorage.getItem("role") === "admin" && (
+                        <button
+                          disabled={busy}
+                          onClick={async () => {
+                            const done = await handleAdminCancelBooking(ob.bookingId, ob.name);
+                            if (done) {
+                              setShowSeatModal(false);
+                              setSelectedSeatBooking(null);
+                            }
+                          }}
+                          className="w-full py-2.5 border-2 border-red-500 text-red-600 hover:bg-red-50 disabled:opacity-60 font-bold rounded-lg transition"
+                        >
+                          Cancel Booking
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Footer */}
@@ -3479,6 +3663,33 @@ const Dashboard = () => {
                       Delete Booking
                     </button>
                   </div>
+                  {sessionStorage.getItem("role") === "admin" && (
+                    <div className="flex flex-wrap gap-2 -mt-2 mb-4">
+                      <button
+                        disabled={bookingActionBusy === booking.bookingId}
+                        onClick={async () => {
+                          const done = await handleAdminCancelBooking(booking.bookingId, booking.name);
+                          if (done) {
+                            setShowModal(false);
+                            setPendingToggleIndex(null);
+                          }
+                        }}
+                        className="px-3 py-1.5 bg-white hover:bg-red-50 text-red-600 border border-red-300 rounded-lg text-sm font-medium transition"
+                        title="Mark as Cancelled without deleting customer data"
+                      >
+                        Cancel Booking
+                      </button>
+                      {booking.paymentStatus?.toLowerCase() === "pending" && (
+                        <button
+                          disabled={bookingActionBusy === booking.bookingId}
+                          onClick={() => handleSendPaymentReminder(booking.bookingId)}
+                          className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 rounded-lg text-sm font-medium transition"
+                        >
+                          {booking.paymentReminderSentAt ? "Send Reminder Again" : "Send Payment Reminder"}
+                        </button>
+                      )}
+                    </div>
+                  )}
 
                   {/* Payment Breakdown */}
                   <div className="mb-6 bg-gray-50 p-4 rounded-lg border">
@@ -3862,6 +4073,7 @@ const Dashboard = () => {
                         <option value="All">All</option>
                         <option value="pending">Pending</option>
                         <option value="paid">Paid</option>
+                        <option value="cancelled">Cancelled</option>
                       </select>
                     </div>
 

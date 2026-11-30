@@ -1,5 +1,5 @@
 // src/components/Dashboard/CancelledTicketsModal.tsx
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { X, Ticket, Users, TrendingUp, Calendar, Clock } from "lucide-react";
 
 interface SeatType {
@@ -34,8 +34,42 @@ const CancelledTicketsModal: React.FC<CancelledTicketsModalProps> = ({
   isOpen,
   onClose,
   movieTitle,
-  cancelledBookings,
+  cancelledBookings: allCancelled,
 }) => {
+  const [movieFilter, setMovieFilter] = useState("All");
+  const [screeningFilter, setScreeningFilter] = useState("All");
+
+  // Reset filters each time the modal opens
+  useEffect(() => {
+    if (isOpen) {
+      setMovieFilter("All");
+      setScreeningFilter("All");
+    }
+  }, [isOpen]);
+
+  const screeningKey = (b: CancelledBooking) =>
+    `${new Date(b.date).toISOString().slice(0, 10)}|${b.timing}`;
+
+  const movieOptions = useMemo(
+    () => Array.from(new Set(allCancelled.map((b) => b.movieName).filter(Boolean))).sort(),
+    [allCancelled],
+  );
+
+  const byMovie = useMemo(
+    () => (movieFilter === "All" ? allCancelled : allCancelled.filter((b) => b.movieName === movieFilter)),
+    [allCancelled, movieFilter],
+  );
+
+  const screeningOptions = useMemo(() => {
+    const keys = Array.from(new Set(byMovie.filter((b) => b.date).map(screeningKey)));
+    return keys.sort();
+  }, [byMovie]);
+
+  const cancelledBookings = useMemo(
+    () => (screeningFilter === "All" ? byMovie : byMovie.filter((b) => b.date && screeningKey(b) === screeningFilter)),
+    [byMovie, screeningFilter],
+  );
+
   if (!isOpen) return null;
 
   const formatDate = (dateString: string) => {
@@ -95,6 +129,50 @@ const CancelledTicketsModal: React.FC<CancelledTicketsModalProps> = ({
           </button>
         </div>
 
+        {/* Filters: movie → screening */}
+        <div className="flex flex-col sm:flex-row gap-3 px-6 pt-4">
+          <div className="flex-1">
+            <label className="block text-xs font-medium text-gray-600 mb-1">Movie</label>
+            <select
+              value={movieFilter}
+              onChange={(e) => {
+                setMovieFilter(e.target.value);
+                setScreeningFilter("All");
+              }}
+              className="w-full border rounded-lg px-3 py-2 bg-white text-sm"
+            >
+              <option value="All">All Movies</option>
+              {movieOptions.map((m) => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex-1">
+            <label className="block text-xs font-medium text-gray-600 mb-1">Screening Date &amp; Time</label>
+            <select
+              value={screeningFilter}
+              onChange={(e) => setScreeningFilter(e.target.value)}
+              className="w-full border rounded-lg px-3 py-2 bg-white text-sm"
+            >
+              <option value="All">All Screenings</option>
+              {screeningOptions.map((k) => {
+                const [d, t] = k.split("|");
+                return (
+                  <option key={k} value={k}>
+                    {formatDate(d)} · {t}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+          <div className="sm:w-48 flex items-end">
+            <div className="w-full rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-center">
+              <p className="text-xs text-red-600 font-medium">Total Cancelled Tickets</p>
+              <p className="text-xl font-bold text-red-700">{totalSeats}</p>
+            </div>
+          </div>
+        </div>
+
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-6">
           {cancelledBookings.length === 0 ? (
@@ -104,7 +182,7 @@ const CancelledTicketsModal: React.FC<CancelledTicketsModalProps> = ({
                 No Cancelled Tickets
               </h3>
               <p className="text-gray-500">
-                There are no cancelled tickets for {movieTitle}
+                There are no cancelled tickets for {movieFilter === "All" ? movieTitle : movieFilter}
               </p>
             </div>
           ) : (

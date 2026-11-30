@@ -14,7 +14,8 @@ import authrouter from './Routes/auth.js';
 import collectorRouter from './Routes/collector.js';
 import snackrouter from './Routes/snackRoutes.js';
 import orderRouter from './Routes/snackOrderRoutes.js';
-import { startAutoReminder, manualTriggerAutoReminder } from './middlewares/autoReminder.js';
+import { startAutoReminder } from './middlewares/autoReminder.js';
+import analyticsRouter from './Routes/analytics.js';
 import Campaignrouter from './Routes/campaignStatusRoute.js';
 import snackRevenuerouter from './Routes/snacksRevenue.js';
 import snackdistrubuterouter from './controller/snacksdistrubute.js';
@@ -76,6 +77,7 @@ app.use('/api/update', bookingrouter);
 app.use('/api/checkin', checkInRouter);
 app.use("/adminAuth", adminrouter);
 app.use("/api/revenue", apirouter);
+app.use("/analytics", analyticsRouter);
 
 app.post('/api/renewLock', async (req, res) => {
   console.log("🔔 Direct /api/renewLock hit!");
@@ -95,16 +97,8 @@ app.get('/api/test-direct', (req, res) => {
 // ✅ Test route
 app.get("/", (req, res) => res.send("Backend server running"));
 
-// ✅ Manual trigger route
-app.get("/test-reminder", async (req, res) => {
-  try {
-    await manualTriggerAutoReminder();
-    res.send("✅ Test reminder job executed successfully");
-  } catch (err) {
-    console.error(err);
-    res.status(500).send("❌ Test reminder failed");
-  }
-});
+// Manual reminder trigger route removed: it was public and could email every customer.
+// Use `node -e "import('./middlewares/autoReminder.js').then(m=>m.runReminderJob())"` after DB connect if needed.
 
 // ============================================
 // ✅ FIXED: Connect database and start server

@@ -1,5 +1,6 @@
 
 
+import { EMAIL_SENDER, EMAIL_REPLY_TO } from "../utils/emailIdentity.js";
 import Brevo from "@getbrevo/brevo";
 
 const brevoClient = new Brevo.TransactionalEmailsApi();
@@ -21,7 +22,8 @@ export const sendOTP = async (req, res) => {
 
   try {
     const emailData = {
-      sender: { name: "Sweden Tamil Flim", email: process.env.BREVO_EMAIL },
+      sender: EMAIL_SENDER,
+      replyTo: EMAIL_REPLY_TO,
       to: [{ email }],
       subject: "Your OTP Code",
       htmlContent: `
@@ -93,7 +95,8 @@ export const resendOTP = async (req, res) => {
 
   try {
     const emailData = {
-      sender: { name: "Sweden Tamil Flim", email: process.env.BREVO_EMAIL },
+      sender: EMAIL_SENDER,
+      replyTo: EMAIL_REPLY_TO,
       to: [{ email }],
       subject: "Your OTP Code (Resent)",
       htmlContent: `
@@ -137,7 +140,8 @@ export const confirmMail = async (req, res) => {
 
   try {
     const emailData = {
-      sender: { name: "Sweden Tamil Flim", email: process.env.BREVO_EMAIL },
+      sender: EMAIL_SENDER,
+      replyTo: EMAIL_REPLY_TO,
       to: [{ email }],
       subject: "🎬 Your Movie Ticket is Confirmed! 🍿",
       htmlContent: `

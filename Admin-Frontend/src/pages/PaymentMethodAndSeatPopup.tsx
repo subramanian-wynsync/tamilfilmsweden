@@ -40,6 +40,21 @@ const PaymentMethodAndSeatPopup: React.FC<PaymentMethodAndSeatPopupProps> = ({
   const [isUpdatingSeats, setIsUpdatingSeats] = useState(false);
   const [paymentReason, setPaymentReason] = useState("");
   const [selectedBankDetail, setSelectedBankDetail] = useState("");
+  // Ticket type change (Adult ↔ Extra Seat)
+  const [ttAdult, setTtAdult] = useState(0);
+  const [ttKids, setTtKids] = useState(0);
+  const [unitPrices, setUnitPrices] = useState<{ adultPrice: number; kidsPrice: number } | null>(null);
+  const [savingTypes, setSavingTypes] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || !booking?.bookingId) return;
+    setTtAdult(Number(booking.adult) || 0);
+    setTtKids(Number(booking.kids) || 0);
+    axios
+      .get(`${backendUrl}/dashboard/booking/${booking.bookingId}/unit-prices`)
+      .then((r) => setUnitPrices(r.data?.data || null))
+      .catch(() => setUnitPrices(null));
+  }, [isOpen, booking?.bookingId, booking?.adult, booking?.kids, backendUrl]);
 
   // Format date helper
   const formatDate = (dateStr: string) => {
@@ -130,6 +145,7 @@ const handleConfirmChange = async () => {
       ...booking,
       collectorType: res.data.updatedBooking.collectorType,
       ticketType: res.data.updatedBooking.ticketType,
+      collectorChangedFrom: res.data.updatedBooking.collectorChangedFrom ?? res.data.updatedBooking.collectorType,
       totalAmount: res.data.updatedBooking.totalAmount,
       paymentStatus: res.data.updatedBooking.paymentStatus,
       BankDetailSendBy: selectedBankDetail,
@@ -556,6 +572,79 @@ const handleConfirmChange = async () => {
                   </div>
                 </div>
               </div>
+
+              {/* Change ticket type — works for pending and paid bookings */}
+              {(() => {
+                const seatCount = booking.seatNumbers?.length || 0;
+                const newTotal = unitPrices ? ttAdult * unitPrices.adultPrice + ttKids * unitPrices.kidsPrice : null;
+                const diff = newTotal !== null ? newTotal - (Number(booking.totalAmount) || 0) : 0;
+                const changed = ttAdult !== Number(booking.adult) || ttKids !== Number(booking.kids);
+                const isPaid = booking.paymentStatus?.toLowerCase() === "paid";
+                const step = (toAdult: boolean) => {
+                  if (toAdult && ttKids > 0) { setTtAdult(ttAdult + 1); setTtKids(ttKids - 1); }
+                  if (!toAdult && ttAdult > 0) { setTtAdult(ttAdult - 1); setTtKids(ttKids + 1); }
+                };
+                return (
+                  <div className="bg-white p-4 rounded-xl border border-indigo-200">
+                    <h3 className="text-sm font-semibold text-gray-700 mb-3">Change Ticket Type</h3>
+                    <div className="grid grid-cols-2 gap-3 text-sm">
+                      <div className="flex items-center justify-between rounded-lg border p-2">
+                        <span>Adult{unitPrices ? ` (SEK ${unitPrices.adultPrice})` : ""}</span>
+                        <div className="flex items-center gap-2">
+                          <button type="button" onClick={() => step(false)} className="px-2 rounded bg-gray-100">−</button>
+                          <span className="font-bold w-6 text-center">{ttAdult}</span>
+                          <button type="button" onClick={() => step(true)} className="px-2 rounded bg-gray-100">+</button>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between rounded-lg border p-2">
+                        <span>Extra Seat{unitPrices ? ` (SEK ${unitPrices.kidsPrice})` : ""}</span>
+                        <span className="font-bold w-6 text-center">{ttKids}</span>
+                      </div>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-2">Total seats stays {seatCount}. Price is recalculated automatically.</p>
+                    {changed && newTotal !== null && (
+                      <div className="mt-3 rounded-lg bg-indigo-50 p-3 text-sm">
+                        <div className="flex justify-between"><span>Current total</span><span>SEK {Number(booking.totalAmount || 0).toFixed(2)}</span></div>
+                        <div className="flex justify-between font-bold"><span>New total</span><span>SEK {newTotal.toFixed(2)}</span></div>
+                        {diff !== 0 && (
+                          <div className={`flex justify-between font-semibold ${diff > 0 ? "text-orange-600" : "text-green-700"}`}>
+                            <span>{isPaid ? (diff > 0 ? "Customer must pay" : "Refund to customer") : "Difference"}</span>
+                            <span>SEK {Math.abs(diff).toFixed(2)}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    <Button
+                      disabled={!changed || savingTypes || !unitPrices}
+                      onClick={async () => {
+                        setSavingTypes(true);
+                        try {
+                          const r = await axios.put(`${backendUrl}/dashboard/booking/${booking.bookingId}/ticket-types`, {
+                            adult: ttAdult,
+                            kids: ttKids,
+                            adminName: sessionStorage.getItem("username") || "Admin",
+                          });
+                          const d = r.data.data;
+                          onUpdate({ ...booking, adult: d.adult, kids: d.kids, totalAmount: d.totalAmount, balanceDue: d.balanceDue });
+                          toast.success(
+                            d.difference === 0
+                              ? "Ticket types updated"
+                              : `Ticket types updated — total SEK ${d.totalAmount} (${d.difference > 0 ? "+" : "−"}SEK ${Math.abs(d.difference)})`,
+                          );
+                          onClose();
+                        } catch (err: any) {
+                          toast.error(err?.response?.data?.message || "Could not update ticket types");
+                        } finally {
+                          setSavingTypes(false);
+                        }
+                      }}
+                      className="mt-3 w-full bg-indigo-600 hover:bg-indigo-700 text-white"
+                    >
+                      {savingTypes ? "Saving…" : "Save Ticket Types"}
+                    </Button>
+                  </div>
+                );
+              })()}
 
               <div className="bg-gray-50 p-4 rounded-xl border border-gray-300">
                 <h3 className="text-sm font-semibold text-gray-700 mb-3">

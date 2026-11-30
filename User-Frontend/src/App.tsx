@@ -25,6 +25,10 @@ const UserSnacksShop = lazy(
 );
 const Hero = lazy(() => import("./components/components/Hero"));
 const Login = lazy(() => import("./pages/Login"));
+const Terms = lazy(() => import("./pages/legal/Terms"));
+const PrivacyPolicy = lazy(() => import("./pages/legal/PrivacyPolicy"));
+import CookieConsent from "./components/CookieConsent";
+import PageTracker from "./components/PageTracker";
 
 const App: React.FC = () => {
   const queryClient = useMemo(() => new QueryClient(), []);
@@ -33,6 +37,7 @@ const App: React.FC = () => {
     <BrowserRouter>
       <QueryClientProvider client={queryClient}>
         <ScrollToTop />
+        <PageTracker />
         <div className="flex flex-col min-h-screen">
           <Navbar />
           <main className="flex-1">
@@ -50,6 +55,8 @@ const App: React.FC = () => {
                 <Route path="/movie/:title/:id" element={<Movies />} />
                 <Route path="/about" element={<About />} />
                 <Route path="/contact" element={<Contact />} />
+                <Route path="/terms" element={<Terms />} />
+                <Route path="/privacy-policy" element={<PrivacyPolicy />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/forgot-password" element={<ForgotPassword />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
@@ -104,6 +111,7 @@ const App: React.FC = () => {
             </Suspense>
           </main>
           <Footer />
+          <CookieConsent />
         </div>
         {/* ✅ THIS IS WHAT WAS MISSING */}
         <Toaster />

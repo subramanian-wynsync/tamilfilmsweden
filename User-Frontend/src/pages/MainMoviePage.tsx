@@ -5,6 +5,7 @@ import axios from "axios";
 import { Button } from "@/components/ui/button";
 import Badge from "@/components/components/Badge";
 import Rating from "@/components/components/Rating";
+import ShowtimesList from "@/components/components/ShowtimesList";
 import moviePosterFallback from "@/assets/movie-poster-1.jpg";
 import {
   Sparkles,
@@ -255,6 +256,11 @@ const MovieCard = ({ movie, index }: { movie: Movie; index: number }) => {
           <p className="text-xs text-gray-500 line-clamp-1">
             Cast: {movie.cast.actor} & {movie.cast.actress}
           </p>
+
+          {/* Public showtimes — no login required */}
+          {movie.status === "Now Showing" && (
+            <ShowtimesList shows={(movie as any).shows} compact max={6} />
+          )}
 
           {/* Release Date for Coming Soon
           {movie.status === "Coming Soon" && movie.releaseDate && (

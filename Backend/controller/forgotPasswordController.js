@@ -1,3 +1,4 @@
+import { EMAIL_SENDER, EMAIL_REPLY_TO } from "../utils/emailIdentity.js";
 import auth from "../Models/users.js"; // your user model
 import jwt from "jsonwebtoken";
 import Brevo from "@getbrevo/brevo";
@@ -25,7 +26,8 @@ export const sendResetLink = async (req, res) => {
     const resetLink = `${process.env.SCANNERFRONTEND_URL}/reset-password/${token}`;
 
     const emailData = {
-      sender: { name: process.env.BREVO_NAME || "Tamil Film Sweden", email: process.env.BREVO_EMAIL },
+      sender: EMAIL_SENDER,
+      replyTo: EMAIL_REPLY_TO,
       to: [{ email: email, name: user.username }],
       subject: "Password Reset Request",
       htmlContent: `

@@ -37,5 +37,8 @@
   },
   "devDependencies": {
     "nodemon": "^3.1.10"
+  },
+  "optionalDependencies": {
+    "geoip-lite": "^2.0.3"
   }
 }

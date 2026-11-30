@@ -77,6 +77,7 @@ const Navbar = () => {
     { name: "Snacks", path: "/snacks", adminOnly: true },
     { name: "Advertisment", path: "/advertisement", adminOnly: true },
     { name: "Manage", path: "/manage", adminOnly: true },
+    { name: "Visitors", path: "/analytics", adminOnly: true },
   ];
 
   const navLinks = useMemo(() => {

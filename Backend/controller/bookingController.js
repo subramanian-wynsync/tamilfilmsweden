@@ -1,4 +1,5 @@
 import Booking from "../Models/Booking.js";
+import { resolveUnitPrices, reconcileCounts, computeTotal } from "../utils/pricing.js";
 
 // GET BOOKING BY EMAIL
 export const getBookingsByEmail = async (req, res) => {
@@ -316,15 +317,35 @@ export const userupdateSeats = async (req, res) => {
       }
     }
 
-    // Update booking
+    // Update booking — counts always match seats, total always recalculated from show prices
+    const previousTotal = booking.totalAmount;
+    const counts = reconcileCounts(updatedSeats.length, adult ?? booking.adult, kids ?? booking.kids);
+    let prices;
+    try {
+      prices = await resolveUnitPrices(booking, ticketType);
+    } catch (e) {
+      return res.status(e.status || 400).json({ success: false, message: e.message });
+    }
+
     booking.seatNumbers = updatedSeats;
-    booking.adult = adult ?? booking.adult;
-    booking.kids = kids ?? booking.kids;
-    booking.totalSeatsSelected = totalSeatsSelected || updatedSeats.length;
+    booking.adult = counts.adult;
+    booking.kids = counts.kids;
+    booking.totalSeatsSelected = updatedSeats.length;
+    booking.totalAmount = computeTotal(counts.adult, counts.kids, prices);
 
     if (ticketType && ticketType !== booking.ticketType) {
       booking.ticketType = ticketType;
-      booking.collectorChangedFrom = booking.ticketType;
+      booking.collectorChangedFrom = ticketType;
+    }
+
+    if (booking.totalAmount !== previousTotal) {
+      booking.paymentCommentHistory.push({
+        comment: `Seats modified: ${updatedSeats.length} seat(s), total SEK ${previousTotal} → SEK ${booking.totalAmount}`,
+        collectorType: "customer",
+        collectorId: booking.email,
+        status: "seats-modified",
+        time: new Date(),
+      });
     }
 
     booking.updatedAt = new Date();
@@ -340,6 +361,8 @@ export const userupdateSeats = async (req, res) => {
         kids: booking.kids,
         totalSeatsSelected: booking.totalSeatsSelected,
         ticketType: booking.ticketType,
+        totalAmount: booking.totalAmount,
+        previousTotal,
         paymentStatus: booking.paymentStatus
       }
     });

@@ -58,7 +58,7 @@ const Contact = () => {
                 </div>
                 <div>
                   <h3 className="font-semibold mb-1">Email</h3>
-                  <p className="text-muted-foreground text-sm">info@tamilfilmsweden.se</p>
+                  <p className="text-muted-foreground text-sm">tamilfilmsweden@gmail.com</p>
                 </div>
               </div>
 
@@ -112,7 +112,7 @@ const Contact = () => {
                 Call Us
               </a>
               <a
-                href="mailto:info@tamilfilmsweden.se"
+                href="mailto:tamilfilmsweden@gmail.com"
                 className="inline-flex items-center gap-2 px-6 py-3 bg-secondary text-secondary-foreground rounded-lg font-semibold hover:bg-secondary/80 transition-colors"
               >
                 <Mail className="h-4 w-4" />

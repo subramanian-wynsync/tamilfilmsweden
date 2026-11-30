@@ -1,4 +1,6 @@
 import { Film, Mail, Phone, MapPin } from "lucide-react";
+import { Link } from "react-router-dom";
+import { openCookieSettings } from "./CookieConsent";
 
 const Footer = () => {
   return (
@@ -26,7 +28,7 @@ const Footer = () => {
         <ul className="space-y-3">
           <li className="flex items-center gap-3 text-sm text-white/50">
             <Mail className="w-4 h-4 flex-shrink-0" />
-            <span>info@tamilfilm.se</span>
+            <span>tamilfilmsweden@gmail.com</span>
           </li>
           <li className="flex items-center gap-3 text-sm text-white/50">
             <Phone className="w-4 h-4 flex-shrink-0" />
@@ -45,6 +47,11 @@ const Footer = () => {
       <p className="text-white/50 text-sm">
         © 2026 Tamil Film Sweden. All rights reserved.
       </p>
+      <div className="flex flex-wrap justify-center gap-4 text-sm text-white/50">
+        <Link to="/terms" className="hover:text-white">Terms &amp; Conditions</Link>
+        <Link to="/privacy-policy" className="hover:text-white">Privacy Policy</Link>
+        <button onClick={openCookieSettings} className="hover:text-white">Cookie settings</button>
+      </div>
        <a href="https://wynsync.tech" className="text-white/50 text-sm">
         Designed And Developed by WynSync.tech
       </a>
