@@ -1,0 +1,31 @@
+{
+    "sqltools.connections": [
+        {
+            "ssh": "Disabled",
+            "previewLimit": 50,
+            "server": "localhost",
+            "port": 5432,
+            "driver": "PostgreSQL",
+            "name": "postgresdev",
+            "database": "postgres",
+            "username": "postgresdev",
+            "password": "DevdbcrmJKQ25"
+        },
+        {
+            "pgOptions": {
+                "ssl": {
+                    "rejectUnauthorized": false
+                }
+            },
+            "ssh": "Disabled",
+            "previewLimit": 50,
+            "server": "devcrmdb.c74smsiga8fv.ap-south-1.rds.amazonaws.com",
+            "port": 5432,
+            "driver": "PostgreSQL",
+            "name": "postgresdev",
+            "password": "DevdbcrmJKQ25",
+            "database": "postgres",
+            "username": "postgresdev"
+        }
+    ]
+}
