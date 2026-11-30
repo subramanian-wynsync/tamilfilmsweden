@@ -14,7 +14,8 @@ import authrouter from './Routes/auth.js';
 import collectorRouter from './Routes/collector.js';
 import snackrouter from './Routes/snackRoutes.js';
 import orderRouter from './Routes/snackOrderRoutes.js';
-import { startAutoReminder, manualTriggerAutoReminder } from './middlewares/autoReminder.js';
+import { startAutoReminder } from './middlewares/autoReminder.js';
+import analyticsRouter from './Routes/analytics.js';
 import Campaignrouter from './Routes/campaignStatusRoute.js';
 import snackRevenuerouter from './Routes/snacksRevenue.js';
 import snackdistrubuterouter from './controller/snacksdistrubute.js';
@@ -76,6 +77,7 @@ app.use('/api/update', bookingrouter);
 app.use('/api/checkin', checkInRouter);
 app.use("/adminAuth", adminrouter);
 app.use("/api/revenue", apirouter);
+app.use("/analytics", analyticsRouter);
 
 app.post('/api/renewLock', async (req, res) => {
   console.log("🔔 Direct /api/renewLock hit!");

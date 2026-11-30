@@ -28,6 +28,7 @@ const Login = lazy(() => import("./pages/Login"));
 const Terms = lazy(() => import("./pages/legal/Terms"));
 const PrivacyPolicy = lazy(() => import("./pages/legal/PrivacyPolicy"));
 import CookieConsent from "./components/CookieConsent";
+import PageTracker from "./components/PageTracker";
 
 const App: React.FC = () => {
   const queryClient = useMemo(() => new QueryClient(), []);
@@ -36,6 +37,7 @@ const App: React.FC = () => {
     <BrowserRouter>
       <QueryClientProvider client={queryClient}>
         <ScrollToTop />
+        <PageTracker />
         <div className="flex flex-col min-h-screen">
           <Navbar />
           <main className="flex-1">
