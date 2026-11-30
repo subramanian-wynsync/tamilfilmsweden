@@ -242,11 +242,16 @@ export const changecollector = async (req, res) => {
     const totalAmount = adultCount * adultPrice + kidsCount * kidsPrice;
 
     // ✅ 7️⃣ Update booking - PRESERVE COMMENT AND BANK DETAILS
+    // "Paid via (Chosen)" + Online/Video Speed filters + revenue read collectorChangedFrom,
+    // so it must follow the new method too.
     const updateData = {
       collectorType: collectorType,
       ticketType: collectorType,
+      collectorChangedFrom: collectorType,
       totalAmount: totalAmount,
     };
+    const previousMethod = booking.collectorChangedFrom || booking.ticketType || "N/A";
+    const previousAmount = booking.totalAmount;
 
     // ✅ Preserve paymentComment - use provided or keep existing
     if (paymentComment !== undefined) {
@@ -272,14 +277,23 @@ export const changecollector = async (req, res) => {
       updateData.BankDetailSendBy = BankDetailSendBy || booking.BankDetailSendBy || "";
     }
 
-    // ✅ Update the booking
+    // ✅ Update the booking (and keep an audit trail of the original method/amount)
     const updatedBooking = await Booking.findOneAndUpdate(
       { bookingId: bookingid },
       { 
         $set: {
           ...updateData,
           updatedAt: new Date(),
-        }
+        },
+        $push: {
+          paymentCommentHistory: {
+            comment: `Payment method changed: ${previousMethod} (SEK ${previousAmount}) → ${collectorType} (SEK ${totalAmount})`,
+            collectorType: "Admin",
+            collectorId: "admin",
+            status: booking.paymentStatus || "unknown",
+            time: new Date(),
+          },
+        },
       },
       { new: true, runValidators: true }
     );
@@ -295,6 +309,9 @@ export const changecollector = async (req, res) => {
         time: updatedBooking.timing,
         collectorType: updatedBooking.collectorType,
         ticketType: updatedBooking.ticketType,
+        collectorChangedFrom: updatedBooking.collectorChangedFrom,
+        previousMethod,
+        previousAmount,
         adult: adultCount,
         kids: kidsCount,
         adultPrice,

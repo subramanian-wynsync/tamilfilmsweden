@@ -14,7 +14,9 @@ import {
   updateComment,
   updateBankSender,
   adminCancelBooking,
-  sendPaymentReminder
+  sendPaymentReminder,
+  updateTicketTypes,
+  getBookingUnitPrices
 } from '../controller/dashBoardController.js';
 import { getOverallYearRevenue } from '../controller/overallYearRevenue.controller.js';
 
@@ -39,6 +41,8 @@ dashboardRouter.put('/booking/:bookingId/comment', updateComment);
 dashboardRouter.put('/booking/:bookingId/bank-sender', updateBankSender);
 dashboardRouter.put('/booking/:bookingId/cancel', adminCancelBooking);
 dashboardRouter.post('/booking/:bookingId/payment-reminder', sendPaymentReminder);
+dashboardRouter.put('/booking/:bookingId/ticket-types', updateTicketTypes);
+dashboardRouter.get('/booking/:bookingId/unit-prices', getBookingUnitPrices);
 
 // Year revenue endpoint
 dashboardRouter.get("/yearrevenue", async (req, res) => {

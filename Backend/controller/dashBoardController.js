@@ -8,6 +8,7 @@ import Brevo from "@getbrevo/brevo";
 import mongoose from "mongoose";
 
 import SnackOrder from "../Models/snackOrderModel.js"
+import { resolveUnitPrices, computeTotal } from "../utils/pricing.js";
 
 // Delete booking permanently with snack orders
 export const deleteBooking = async (req, res) => {
@@ -1322,5 +1323,91 @@ export const sendPaymentReminder = async (req, res) => {
   } catch (error) {
     console.error("❌ Payment reminder failed:", error);
     return res.status(500).json({ success: false, message: "Could not send payment reminder" });
+  }
+};
+
+// ─────────────────────────────────────────────────────────────
+// Admin: change ticket types (Adult ↔ Extra Seat) and recalculate price
+// ─────────────────────────────────────────────────────────────
+export const updateTicketTypes = async (req, res) => {
+  try {
+    const { bookingId } = req.params;
+    const adult = Number(req.body?.adult);
+    const kids = Number(req.body?.kids);
+    const adminName = (req.body?.adminName || "Admin").toString().slice(0, 80);
+
+    const booking = await Booking.findOne({ bookingId });
+    if (!booking) return res.status(404).json({ success: false, message: "Booking not found" });
+    if (booking.isCancelled) return res.status(400).json({ success: false, message: "Booking is cancelled" });
+
+    const seatCount = booking.seatNumbers?.length || booking.totalSeatsSelected || 0;
+    if (!Number.isInteger(adult) || !Number.isInteger(kids) || adult < 0 || kids < 0 || adult + kids !== seatCount) {
+      return res.status(400).json({
+        success: false,
+        message: `Adult + Extra must equal the ${seatCount} booked seat(s)`,
+      });
+    }
+
+    let prices;
+    try {
+      prices = await resolveUnitPrices(booking);
+    } catch (e) {
+      return res.status(e.status || 400).json({ success: false, message: e.message });
+    }
+
+    const previousTotal = Number(booking.totalAmount) || 0;
+    const newTotal = computeTotal(adult, kids, prices);
+    const difference = newTotal - previousTotal;
+    const isPaid = booking.paymentStatus === "paid";
+
+    booking.adult = adult;
+    booking.kids = kids;
+    booking.totalAmount = newTotal;
+    if (isPaid) booking.balanceDue = (Number(booking.balanceDue) || 0) + difference;
+    booking.paymentCommentHistory.push({
+      comment:
+        `Ticket types changed by ${adminName}: ${adult} Adult / ${kids} Extra, ` +
+        `total SEK ${previousTotal} → SEK ${newTotal}` +
+        (isPaid && difference !== 0
+          ? difference > 0 ? ` (customer owes SEK ${difference})` : ` (refund SEK ${-difference})`
+          : ""),
+      collectorType: "Admin",
+      collectorId: "admin",
+      status: booking.paymentStatus,
+      time: new Date(),
+    });
+    await booking.save();
+
+    return res.json({
+      success: true,
+      message: "Ticket types updated",
+      data: {
+        bookingId,
+        adult,
+        kids,
+        adultPrice: prices.adultPrice,
+        kidsPrice: prices.kidsPrice,
+        previousTotal,
+        totalAmount: newTotal,
+        difference,
+        balanceDue: booking.balanceDue,
+        paymentStatus: booking.paymentStatus,
+      },
+    });
+  } catch (error) {
+    console.error("❌ Ticket type update failed:", error);
+    return res.status(500).json({ success: false, message: "Failed to update ticket types" });
+  }
+};
+
+// Prices for a booking's show, so the admin UI can preview a ticket-type change.
+export const getBookingUnitPrices = async (req, res) => {
+  try {
+    const booking = await Booking.findOne({ bookingId: req.params.bookingId });
+    if (!booking) return res.status(404).json({ success: false, message: "Booking not found" });
+    const prices = await resolveUnitPrices(booking);
+    return res.json({ success: true, data: prices });
+  } catch (e) {
+    return res.status(e.status || 500).json({ success: false, message: e.message });
   }
 };

@@ -62,6 +62,7 @@ interface Booking {
   statusBeforeCancel?: string;
   paymentReminderSentAt?: string;
   paymentReminderCount?: number;
+  balanceDue?: number;
 }
 
 interface BookingStats {
@@ -987,17 +988,15 @@ const Dashboard = () => {
 
     // Apply collector filter
     if (selectedCollector !== "All") {
-      if (selectedCollector === "Online") {
-        filtered = filtered.filter((b) => b.collectorChangedFrom === "Online");
-      } else if (selectedCollector === "videoSpeed") {
-        filtered = filtered.filter(
-          (b) => b.collectorChangedFrom === "videoSpeed",
-        );
-      } else {
-        filtered = filtered.filter(
-          (b) => b.collectorChangedFrom === selectedCollector,
-        );
-      }
+      // Normalise spellings ("online"/"Online"/"Admin", "video speed"/"videoSpeed")
+      const methodKey = (v?: string) => {
+        const l = (v || "").toLowerCase().replace(/\s+/g, "");
+        if (l === "online" || l === "admin") return "online";
+        if (l === "videospeed" || l === "video") return "videospeed";
+        return l;
+      };
+      const wanted = methodKey(selectedCollector);
+      filtered = filtered.filter((b) => methodKey(b.collectorChangedFrom || b.ticketType) === wanted);
     }
 
     // Apply account type filter
@@ -2966,6 +2965,13 @@ const Dashboard = () => {
                               : "—"}
                           </p>
                         </div>
+                        {!!originalBooking.balanceDue && (
+                          <div className={`col-span-2 rounded-md px-2 py-1 font-semibold ${originalBooking.balanceDue > 0 ? "bg-orange-100 text-orange-700" : "bg-green-100 text-green-700"}`}>
+                            {originalBooking.balanceDue > 0
+                              ? `Customer owes SEK ${originalBooking.balanceDue.toFixed(2)} after a ticket change`
+                              : `Refund due to customer: SEK ${Math.abs(originalBooking.balanceDue).toFixed(2)}`}
+                          </div>
+                        )}
                         <div className="col-span-2">
                           <p className="text-xs text-gray-500">Booked On (customer booking date & time)</p>
                           <p className="font-bold">

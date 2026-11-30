@@ -1,6 +1,7 @@
 import { EMAIL_SENDER, EMAIL_REPLY_TO } from "../utils/emailIdentity.js";
 import Booking from "../Models/Booking.js";
 import Movie from "../Models/Movies.js";
+import { resolveUnitPrices, reconcileCounts, computeTotal } from "../utils/pricing.js";
 import multer from "multer";
 import { v2 as cloudinary } from "cloudinary";
 import { CloudinaryStorage } from "multer-storage-cloudinary";
@@ -1126,73 +1127,22 @@ export const updateSeatsBeforePayment = async (req, res) => {
       });
     }
 
-    // Use provided adult/kids counts or calculate from booking
-    const newAdults = adult !== undefined ? adult : booking.adult;
-    const newKids = kids !== undefined ? kids : booking.kids;
-    const newSeatsCount = totalSeatsSelected !== undefined ? totalSeatsSelected : updatedSeats.length;
-
-    // 🧾 Get prices - FIXED: Use the ticket type from request or booking
-    const ticketTypeToUse = ticketType || booking.ticketType;
-    
-    const show = await Movie.findById(booking.movieId).then(movie =>
-      movie?.shows?.find(
-        s =>  
-          new Date(s.date).toDateString() === new Date(booking.date).toDateString() &&
-          s.time === booking.timing
-      )
+    const newSeatsCount = updatedSeats.length;
+    const { adult: newAdults, kids: newKids } = reconcileCounts(
+      newSeatsCount,
+      adult !== undefined ? adult : booking.adult,
+      kids !== undefined ? kids : booking.kids
     );
 
-    if (!show) {
-      return res.status(404).json({ success: false, message: "Show not found for this booking" });
+    let prices;
+    try {
+      prices = await resolveUnitPrices(booking, ticketType);
+    } catch (e) {
+      return res.status(e.status || 400).json({ success: false, message: e.message });
     }
-
-    // Try multiple ways to find price information
-    let priceSet = null;
-    
-    // Method 1: Check prices object with exact match
-    if (show.prices && show.prices[ticketTypeToUse]) {
-      priceSet = show.prices[ticketTypeToUse];
-    }
-    // Method 2: Check prices with lowercase match
-    else if (show.prices && show.prices[ticketTypeToUse?.toLowerCase()]) {
-      priceSet = show.prices[ticketTypeToUse.toLowerCase()];
-    }
-    // Method 3: Check collectors array
-    else if (show.collectors && Array.isArray(show.collectors)) {
-      priceSet = show.collectors.find(c => 
-        c.collectorName === ticketTypeToUse || 
-        c.collectorName?.toLowerCase() === ticketTypeToUse?.toLowerCase()
-      );
-    }
-    // Method 4: Use default price structure if available
-    else if (show.prices && show.prices.default) {
-      priceSet = show.prices.default;
-    }
-    // Method 5: Use first available price set
-    else if (show.prices && Object.keys(show.prices).length > 0) {
-      const firstKey = Object.keys(show.prices)[0];
-      priceSet = show.prices[firstKey];
-    }
-
-    if (!priceSet) {
-      // Log available price options for debugging
-      console.error('Available price options:', {
-        prices: show.prices,
-        collectors: show.collectors,
-        requestedTicketType: ticketTypeToUse,
-        bookingTicketType: booking.ticketType
-      });
-      
-      return res.status(400).json({ 
-        success: false, 
-        message: `Price info not found for ticket type: "${ticketTypeToUse}". Available options: ${Object.keys(show.prices || {}).join(', ')} or collectors: ${show.collectors?.map(c => c.collectorName).join(', ')}` 
-      });
-    }
-
-    const { adult: adultPrice = 0, kids: kidsPrice = 0 } = priceSet;
-
-    // Calculate new total
-    const newTotal = (newAdults * adultPrice) + (newKids * kidsPrice);
+    const { adultPrice, kidsPrice } = prices;
+    const previousTotal = booking.totalAmount;
+    const newTotal = computeTotal(newAdults, newKids, prices);
 
     // 🧾 Update booking document
     booking.seatNumbers = updatedSeats;
@@ -1200,10 +1150,18 @@ export const updateSeatsBeforePayment = async (req, res) => {
     booking.adult = newAdults;
     booking.kids = newKids;
     booking.totalAmount = newTotal;
-    
-    // Update ticket type if provided
+
     if (ticketType && ticketType !== booking.ticketType) {
       booking.ticketType = ticketType;
+    }
+    if (newTotal !== previousTotal) {
+      booking.paymentCommentHistory.push({
+        comment: `Seats modified by admin: ${newSeatsCount} seat(s), total SEK ${previousTotal} → SEK ${newTotal}`,
+        collectorType: "Admin",
+        collectorId: "admin",
+        status: "seats-modified",
+        time: new Date(),
+      });
     }
 
     await booking.save();

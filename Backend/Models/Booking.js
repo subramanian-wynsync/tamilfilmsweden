@@ -90,6 +90,10 @@ const BookingSchema = new mongoose.Schema(
     paymentReminderSentAt: { type: Date, default: null },
     paymentReminderSentBy: { type: String, default: "" },
     paymentReminderCount: { type: Number, default: 0 },
+
+    // Outstanding difference after an admin change on a paid booking:
+    // > 0 = customer must pay this much more, < 0 = refund owed to customer.
+    balanceDue: { type: Number, default: 0 },
     
     checkedIn: {
       type: Boolean,
