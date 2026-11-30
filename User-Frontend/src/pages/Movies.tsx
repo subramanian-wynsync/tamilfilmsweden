@@ -3,6 +3,7 @@
 import { useNavigate, useParams } from "react-router-dom";
 import { MapPin, Phone, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import ShowtimesList from "@/components/components/ShowtimesList";
 import {
   Carousel,
   CarouselContent,
@@ -367,6 +368,12 @@ const Movies = () => {
       {/* CTA */}
       <section className="py-8 md:py-10 bg-white text-black">
         <div className="container mx-auto px-4 max-w-6xl">
+          {movie.status === "Now Showing" && (movie.shows?.length ?? 0) > 0 && (
+            <div className="max-w-2xl mx-auto mb-6">
+              <h3 className="text-2xl font-bold mb-3 text-center">Showtimes</h3>
+              <ShowtimesList shows={movie.shows} />
+            </div>
+          )}
           <div className="text-center">
             <Button
               onClick={() => canBook && navigate(`/book-ticket/${movie._id}`)}
