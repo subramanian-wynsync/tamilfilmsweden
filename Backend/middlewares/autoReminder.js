@@ -1,154 +1,3 @@
-// import cron from "node-cron";
-// import Brevo from "@getbrevo/brevo";
-// import Booking from "../Models/Booking.js"; // adjust path to your booking model
-
-// // 📨 Setup Brevo client
-// const brevoClient = new Brevo.TransactionalEmailsApi();
-// brevoClient.authentications["apiKey"].apiKey = process.env.BREVO_API_KEY;
-
-// // ✅ Helper: find day difference
-// function daysBetween(date1, date2) {
-//   const d1 = new Date(date1);
-//   const d2 = new Date(date2);
-//   d1.setHours(0, 0, 0, 0);
-//   d2.setHours(0, 0, 0, 0);
-//   return Math.round((d1 - d2) / (1000 * 60 * 60 * 24));
-// }
-
-// // ✅ Helper: send email using Brevo
-// async function sendMail(to, subject, html) {
-//   try {
-//     await brevoClient.sendTransacEmail({
-//       sender: { name: "Sweden Tamil Movie", email: process.env.BREVO_EMAIL },
-//       to: [{ email: to }],
-//       subject,
-//       htmlContent: html,
-//     });
-//     console.log(`📩 Reminder email sent → ${to}`);
-//   } catch (err) {
-//     console.error(`❌ Failed to send to ${to}:`, err.message);
-//   }
-// }
-
-// // ✅ Main auto reminder job (runs every day 8:31 AM IST)
-// export function startAutoReminder() {
-//   cron.schedule(
-//     "48 12 * * *",
-//     async () => {
-//       console.log("⏰ Running auto email reminder job...");
-
-//       const today = new Date();
-//       const bookings = await Booking.find();
-
-//       for (let booking of bookings) {
-//         const movieDate = new Date(booking.date);
-//         const diffDays = daysBetween(movieDate, today);
-
-//         const seatList =
-//           booking.seatNumbers && booking.seatNumbers.length
-//             ? booking.seatNumbers
-//                 .map((s) => `Row ${s.row}, Seat ${s.seat}`)
-//                 .join(", ")
-//             : "Not Assigned";
-
-//         let subject = "";
-//         let html = "";
-
-//         if (diffDays === 2) {
-//           subject = `🎬 ${booking.movieName} — 2 Days Left!`;
-//           html = `
-//             <div style="font-family:'Segoe UI',sans-serif;background:#0d1117;color:#fff;padding:25px;border-radius:12px;">
-//               <h2 style="color:#4ea1ff;">Hi ${booking.name},</h2>
-//               <p>Your movie <strong>${booking.movieName}</strong> is coming up in <b>2 days</b>!</p>
-//               <p>📅 <b>Date:</b> ${movieDate.toDateString()}<br>
-//                  ⏰ <b>Time:</b> ${booking.timing}<br>
-//                  🎟️ <b>Seats:</b> ${seatList}</p>
-//               <p>Get ready to enjoy the show 🍿</p>
-//             </div>`;
-//         } else if (diffDays === 1) {
-//           subject = `🎟 ${booking.movieName} — Tomorrow!`;
-//           html = `
-//             <div style="font-family:'Segoe UI',sans-serif;background:#0d1117;color:#fff;padding:25px;border-radius:12px;">
-//               <h2 style="color:#4ea1ff;">Hey ${booking.name},</h2>
-//               <p>Your movie <strong>${booking.movieName}</strong> is <b>tomorrow</b>!</p>
-//               <p>📅 <b>Date:</b> ${movieDate.toDateString()}<br>
-//                  ⏰ <b>Time:</b> ${booking.timing}<br>
-//                  🎟️ <b>Seats:</b> ${seatList}</p>
-//               <p>Don’t forget your popcorn 🎥</p>
-//             </div>`;
-//         } else if (diffDays === 0) {
-//           subject = `🍿 ${booking.movieName} — Today’s the Day!`;
-//           html = `
-//             <div style="font-family:'Segoe UI',sans-serif;background:#0d1117;color:#fff;padding:25px;border-radius:12px;">
-//               <h2 style="color:#4ea1ff;">Hi ${booking.name},</h2>
-//               <p>It’s showtime! Your movie <strong>${booking.movieName}</strong> is <b>today</b>.</p>
-//               <p>📅 <b>Date:</b> ${movieDate.toDateString()}<br>
-//                  ⏰ <b>Time:</b> ${booking.timing}<br>
-//                  🎟️ <b>Seats:</b> ${seatList}</p>
-//               <p>Enjoy the show, ${booking.name}! 💙</p>
-//             </div>`;
-//         }
-
-//         if (subject && html) await sendMail(booking.email, subject, html);
-//       }
-
-//       console.log("✅ Auto email reminder finished.");
-//     },
-//     { timezone: "Asia/Kolkata" }
-//   );
-// }
-
-// // ✅ Manual trigger (for testing)
-// export async function manualTriggerAutoReminder() {
-//   console.log("⚙️ Running manual test reminder job...");
-
-//   const today = new Date();
-//   const bookings = await Booking.find();
-
-//   for (let booking of bookings) {
-//     const movieDate = new Date(booking.date);
-//     const diffDays = Math.round(
-//       (movieDate.setHours(0, 0, 0, 0) - today.setHours(0, 0, 0, 0)) /
-//         (1000 * 60 * 60 * 24)
-//     );
-
-//     let subject = "";
-//     let html = "";
-
-//     if (diffDays === 2) {
-//       subject = `🎬 ${booking.movieName} — 2 Days Left!`;
-//       html = `<div style="font-family:'Segoe UI',sans-serif;background:#0d1117;color:#fff;padding:25px;border-radius:12px;">
-//                 <h2 style="color:#4ea1ff;">Hey ${booking.name},</h2>
-//                 <p>Your movie <strong>${booking.movieName}</strong> is in <b>2 days</b>.</p>
-//               </div>`;
-//     } else if (diffDays === 1) {
-//       subject = `🎟 ${booking.movieName} — Tomorrow!`;
-//       html = `<div style="font-family:'Segoe UI',sans-serif;background:#0d1117;color:#fff;padding:25px;border-radius:12px;">
-//                 <h2 style="color:#4ea1ff;">Hey ${booking.name},</h2>
-//                 <p>Your movie <strong>${booking.movieName}</strong> is <b>tomorrow</b>.</p>
-//               </div>`;
-//     } else if (diffDays === 0) {
-//       subject = `🍿 ${booking.movieName} — Today!`;
-//       html = `<div style="font-family:'Segoe UI',sans-serif;background:#0d1117;color:#fff;padding:25px;border-radius:12px;">
-//                 <h2 style="color:#4ea1ff;">Hey ${booking.name},</h2>
-//                 <p>Your movie <strong>${booking.movieName}</strong> is <b>today</b> 🎥</p>
-//               </div>`;
-//     }
-
-//     if (subject && html) {
-//       await brevoClient.sendTransacEmail({
-//         sender: { name: "MovieZone", email: process.env.BREVO_EMAIL },
-//         to: [{ email: booking.email }],
-//         subject,
-//         htmlContent: html,
-//       });
-//       console.log(`📧 Test email sent → ${booking.email}`);
-//     }
-//   }
-
-//   console.log("✅ Manual test reminder completed.");
-// }
-
 import { EMAIL_SENDER, EMAIL_REPLY_TO } from "../utils/emailIdentity.js";
 import cron from "node-cron";
 import Brevo from "@getbrevo/brevo";
@@ -156,21 +5,62 @@ import Booking from "../Models/Booking.js";
 import Movie from "../Models/Movies.js";
 import MovieGroup from "../Models/currentMovie.js";
 
-// 📨 Setup Brevo client
+// Customers get exactly ONE reminder: the day before the screening.
+// (The 2-days-before and same-day "popcorn" emails were removed — they made the
+// QR code hard to find. The QR code stays in the original booking confirmation.)
+
 const brevoClient = new Brevo.TransactionalEmailsApi();
 brevoClient.authentications["apiKey"].apiKey = process.env.BREVO_API_KEY;
 
-// Helper: find day difference
-function daysBetween(date1, date2) {
-  const d1 = new Date(date1);
-  const d2 = new Date(date2);
-  d1.setHours(0, 0, 0, 0);
-  d2.setHours(0, 0, 0, 0);
-  return Math.round((d1 - d2) / (1000 * 60 * 60 * 24));
-}
+const TIMEZONE = "Europe/Stockholm";
+const REMINDER_DAYS_BEFORE = 1;
 
-// Helper: send email using Brevo
-async function sendMail(to, subject, html) {
+const escapeHtml = (v = "") =>
+  String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// Calendar-day difference in Stockholm time
+const stockholmDay = (d) => new Date(new Date(d).toLocaleDateString("en-CA", { timeZone: TIMEZONE }));
+const daysUntil = (showDate, now = new Date()) =>
+  Math.round((stockholmDay(showDate) - stockholmDay(now)) / 86400000);
+
+export const buildReminderEmail = (booking) => {
+  const movie = escapeHtml(booking.movieName);
+  const date = new Date(booking.date).toLocaleDateString("en-GB", {
+    weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: TIMEZONE,
+  });
+  const seats = booking.seatNumbers?.length
+    ? booking.seatNumbers.map((s) => `Row ${s.row}, Seat ${s.seat}`).join(", ")
+    : "Not assigned";
+
+  return {
+    subject: `Movie ${booking.movieName} Reminder – Get Ready for Your Movie! 🎬`,
+    html: `
+      <div style="font-family:Arial,sans-serif;background:#f6f9fc;padding:20px;">
+        <div style="max-width:620px;margin:0 auto;background:#fff;border-radius:10px;padding:28px;color:#333;line-height:1.6;">
+          <p>Dear Customer,</p>
+          <p>We look forward to welcoming you to the movie <strong>${movie}</strong>!</p>
+          <div style="background:#f8f9fa;padding:14px 18px;border-radius:8px;margin:16px 0;">
+            <p style="margin:4px 0;"><strong>Date:</strong> ${date}</p>
+            <p style="margin:4px 0;"><strong>Time:</strong> ${escapeHtml(booking.timing)}</p>
+            <p style="margin:4px 0;"><strong>Seats:</strong> ${escapeHtml(seats)}</p>
+          </div>
+          <p>Enjoy a selection of our delicious traditional snacks and drinks, available for purchase at the cinema:</p>
+          <p>☕ Masala Tea, 🥟 Mutton Rolls, 🥬 Veg Rolls, 🍘 Vadai, 🍩 Sweet Bonda, 🥤 Soft Drinks</p>
+          <p>Experience the taste of our traditional snacks while enjoying your movie!</p>
+          <div style="background:#fff4e5;border-left:4px solid #f59e0b;padding:12px 16px;border-radius:6px;margin:18px 0;">
+            <p style="margin:0 0 6px;"><strong>Important – QR Code Required for Check-In</strong></p>
+            <p style="margin:0;">You must present your QR code when checking in at the cinema. You can find your QR code in the
+            original booking confirmation email you received when you booked your tickets. Please have it ready when you
+            arrive to ensure a smooth and quick check-in.</p>
+          </div>
+          <p>We look forward to seeing you!</p>
+          <p>Best regards,<br/>Sweden Tamil Film<br/><a href="https://www.tamilfilm.se">www.tamilfilm.se</a></p>
+        </div>
+      </div>`,
+  };
+};
+
+async function sendMail(to, { subject, html }) {
   try {
     await brevoClient.sendTransacEmail({
       sender: EMAIL_SENDER,
@@ -180,159 +70,48 @@ async function sendMail(to, subject, html) {
       htmlContent: html,
     });
     console.log(`📩 Reminder email sent → ${to}`);
+    return true;
   } catch (err) {
     console.error(`❌ Failed to send to ${to}:`, err.message);
+    return false;
   }
 }
 
-// ✅ Main auto reminder job
-export function startAutoReminder() {
-  cron.schedule(
-    "10 9 * * *", // runs daily 12:48 PM IST
-    async () => {
-      console.log("⏰ Running auto email reminder job...");
+export async function runReminderJob(now = new Date()) {
+  console.log("⏰ Running screening reminder job...");
+  const activeGroup = await MovieGroup.findOne();
+  const activeMovieIds = activeGroup ? activeGroup.movies.map(String) : [];
 
-      const today = new Date();
+  const bookings = await Booking.find({
+    isCancelled: { $ne: true },
+    paymentStatus: { $ne: "cancelled" },
+    movieId: { $in: activeMovieIds },
+  });
 
-      // 1️⃣ Get all active movie IDs from MovieGroup
-      const activeGroup = await MovieGroup.findOne();
-      const activeMovieIds = activeGroup ? activeGroup.movies.map(String) : [];
+  const movieCache = new Map();
+  let sent = 0;
+  for (const booking of bookings) {
+    if (daysUntil(booking.date, now) !== REMINDER_DAYS_BEFORE) continue;
 
-      // 2️⃣ Fetch all bookings
-      const bookings = await Booking.find();
-
-      for (let booking of bookings) {
-        // ✅ Skip if no movieId stored
-        if (!booking.movieId) continue;
-
-        // 3️⃣ Check if movie still active
-        if (!activeMovieIds.includes(String(booking.movieId))) {
-          console.log(`🚫 Skipping ${booking.movieName} — not in current movies`);
-          continue;
-        }
-
-        // 4️⃣ Check if that specific show is cancelled
-        const movie = await Movie.findById(booking.movieId);
-        if (!movie) continue;
-
-        const matchedShow = movie.shows.find(
-          (s) =>
-            new Date(s.date).toDateString() ===
-              new Date(booking.date).toDateString() &&
-            s.time === booking.timing
-        );
-
-        if (!matchedShow || matchedShow.isCancelled) {
-          console.log(`🚫 Skipping ${booking.movieName} — show cancelled`);
-          continue;
-        }
-
-        // ✅ All checks passed → send reminder
-        const movieDate = new Date(booking.date);
-        const diffDays = daysBetween(movieDate, today);
-
-        const seatList =
-          booking.seatNumbers?.length
-            ? booking.seatNumbers.map((s) => `Row ${s.row}, Seat ${s.seat}`).join(", ")
-            : "Not Assigned";
-
-        let subject = "";
-        let html = "";
-
-        if (diffDays === 2) {
-          subject = `🎬 ${booking.movieName} — 2 Days Left!`;
-          html = `
-            <div style="font-family:'Segoe UI',sans-serif;background:#0d1117;color:#fff;padding:25px;border-radius:12px;">
-              <h2 style="color:#4ea1ff;">Hi ${booking.name},</h2>
-              <p>Your movie <strong>${booking.movieName}</strong> is coming up in <b>2 days</b>!</p>
-              <p>📅 <b>Date:</b> ${movieDate.toDateString()}<br>
-                 ⏰ <b>Time:</b> ${booking.timing}<br>
-                 🎟️ <b>Seats:</b> ${seatList}</p>
-              <p>Get ready to enjoy the show 🍿</p>
-            </div>`;
-        } else if (diffDays === 1) {
-          subject = `🎟 ${booking.movieName} — Tomorrow!`;
-          html = `
-            <div style="font-family:'Segoe UI',sans-serif;background:#0d1117;color:#fff;padding:25px;border-radius:12px;">
-              <h2 style="color:#4ea1ff;">Hey ${booking.name},</h2>
-              <p>Your movie <strong>${booking.movieName}</strong> is <b>tomorrow</b>!</p>
-              <p>📅 <b>Date:</b> ${movieDate.toDateString()}<br>
-                 ⏰ <b>Time:</b> ${booking.timing}<br>
-                 🎟️ <b>Seats:</b> ${seatList}</p>
-              <p>There will be rolls, Vadi, Bonda, soft drinks, and masala tea 🍿</p>
-              <p>You need to arrive in time—30 minutes before the movie starts 🎬</p>
-            </div>`;
-        } else if (diffDays === 0) {
-          subject = `🍿 ${booking.movieName} — Today’s the Day!`;
-          html = `
-            <div style="font-family:'Segoe UI',sans-serif;background:#0d1117;color:#fff;padding:25px;border-radius:12px;">
-              <h2 style="color:#4ea1ff;">Hi ${booking.name},</h2>
-              <p>It’s showtime! Your movie <strong>${booking.movieName}</strong> is <b>today</b>.</p>
-              <p>📅 <b>Date:</b> ${movieDate.toDateString()}<br>
-                 ⏰ <b>Time:</b> ${booking.timing}<br>
-                 🎟️ <b>Seats:</b> ${seatList}</p>
-              <p>Enjoy the show, ${booking.name}! 💙</p>
-            </div>`;
-        }
-
-        if (subject && html) await sendMail(booking.email, subject, html);
-      }
-
-      console.log("✅ Auto email reminder finished.");
-    },
-    { timezone: "Asia/Kolkata" }
-  );
-}
-
-
-// ✅ Manual trigger (for testing)
-export async function manualTriggerAutoReminder() {
-  console.log("⚙️ Running manual test reminder job...");
-
-  const today = new Date();
-  const bookings = await Booking.find();
-
-  for (let booking of bookings) {
-    const movieDate = new Date(booking.date);
-    const diffDays = Math.round(
-      (movieDate.setHours(0, 0, 0, 0) - today.setHours(0, 0, 0, 0)) /
-        (1000 * 60 * 60 * 24)
+    if (!movieCache.has(booking.movieId)) movieCache.set(booking.movieId, await Movie.findById(booking.movieId));
+    const movie = movieCache.get(booking.movieId);
+    const show = movie?.shows?.find(
+      (s) => new Date(s.date).toDateString() === new Date(booking.date).toDateString() && s.time === booking.timing
     );
+    if (!show || show.isCancelled) continue;
 
-    let subject = "";
-    let html = "";
-
-    if (diffDays === 2) {
-      subject = `🎬 ${booking.movieName} — 2 Days Left!`;
-      html = `<div style="font-family:'Segoe UI',sans-serif;background:#0d1117;color:#fff;padding:25px;border-radius:12px;">
-                <h2 style="color:#4ea1ff;">Hey ${booking.name},</h2>
-                <p>Your movie <strong>${booking.movieName}</strong> is in <b>2 days</b>.</p>
-              </div>`;
-    } else if (diffDays === 1) {
-      subject = `🎟 ${booking.movieName} — Tomorrow!`;
-      html = `<div style="font-family:'Segoe UI',sans-serif;background:#0d1117;color:#fff;padding:25px;border-radius:12px;">
-                <h2 style="color:#4ea1ff;">Hey ${booking.name},</h2>
-                <p>Your movie <strong>${booking.movieName}</strong> is <b>tomorrow</b>.</p>
-              </div>`;
-    } else if (diffDays === 0) {
-      subject = `🍿 ${booking.movieName} — Today!`;
-      html = `<div style="font-family:'Segoe UI',sans-serif;background:#0d1117;color:#fff;padding:25px;border-radius:12px;">
-                <h2 style="color:#4ea1ff;">Hey ${booking.name},</h2>
-                <p>Your movie <strong>${booking.movieName}</strong> is <b>today</b> 🎥</p>
-              </div>`;
-    }
-
-    if (subject && html) {
-      await brevoClient.sendTransacEmail({
-        sender: EMAIL_SENDER,
-        replyTo: EMAIL_REPLY_TO,
-        to: [{ email: booking.email }],
-        subject,
-        htmlContent: html,
-      });
-      console.log(`📧 Test email sent → ${booking.email}`);
-    }
+    if (await sendMail(booking.email, buildReminderEmail(booking))) sent++;
   }
-
-  console.log("✅ Manual test reminder completed.");
+  console.log(`✅ Reminder job finished — ${sent} email(s) sent.`);
+  return sent;
 }
+
+export function startAutoReminder() {
+  // 10:00 Stockholm time, once a day
+  cron.schedule("0 10 * * *", () => runReminderJob().catch((e) => console.error("Reminder job failed:", e)), {
+    timezone: TIMEZONE,
+  });
+}
+
+// Kept for manual testing from a script/console only (no public HTTP route).
+export const manualTriggerAutoReminder = () => runReminderJob();

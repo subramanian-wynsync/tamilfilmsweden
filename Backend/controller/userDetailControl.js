@@ -2,6 +2,7 @@ import { EMAIL_SENDER, EMAIL_REPLY_TO } from "../utils/emailIdentity.js";
 import Booking from "../Models/Booking.js";
 import Movie from "../Models/Movies.js";
 import { resolveUnitPrices, reconcileCounts, computeTotal } from "../utils/pricing.js";
+import { buildMovieCampaignEmail } from "../utils/movieCampaignEmail.js";
 import multer from "multer";
 import { v2 as cloudinary } from "cloudinary";
 import { CloudinaryStorage } from "multer-storage-cloudinary";
@@ -864,47 +865,13 @@ export const addMovie = async (req, res) => {
       const subscribedUsers = await CampaignMail.find({ subcribe: true }).select("email -_id");
       for (const user of subscribedUsers) {
         try {
+          const promo = buildMovieCampaignEmail(savedMovie, user.email);
           await brevoClient.sendTransacEmail({
             sender: EMAIL_SENDER,
             replyTo: EMAIL_REPLY_TO,
             to: [{ email: user.email }],
-            subject: `🎬 New Movie Released: ${title}`,
-            htmlContent: `
-              <div style="font-family: Arial; padding:20px; background:#f4f4f4">
-                <div style="max-width:600px; margin:auto; background:#fff; border-radius:10px; overflow:hidden">
-                  <img src="${uploadedPosters[0]}" style="width:100%" />
-                  <div style="padding:20px">
-                    <h2>Movie: ${title}</h2>
-                    <p>Enjoy the show on <b> Tamil Film Sweden</b></p>
-
-                    <p style="text-align:center">
-                      <a href="https://tamilfilm.se/" target="_blank"
-                         style="padding:12px 24px; background:#e50914; color:#fff; border-radius:6px; text-decoration:none">
-                        Check the Movie
-                      </a>
-                    </p>
-
-                    ${trailer
-                ? `<p style="text-align:center">
-                             <a href="${trailer}" target="_blank"
-                                style="padding:12px 24px; color:#e50914; font-weight:bold">
-                                Watch Trailer
-                             </a>
-                           </p>`
-                : ""
-              }
-
-                    <hr/>
-                    <p style="font-size:12px; text-align:center">
-                      Unsubscribe:
-                      <a href="https://sweden-main-now.onrender.com/campaignmail/unsubscribe?email=${user.email}">
-                        Click here
-                      </a>
-                    </p>
-                  </div>
-                </div>
-              </div>
-            `,
+            subject: promo.subject,
+            htmlContent: promo.html,
           });
         } catch (mailErr) {
           console.error(`❌ Mail failed to ${user.email}:`, mailErr.message);
@@ -1194,7 +1161,7 @@ export const resendLastMovieCampaign = async (req, res) => {
     console.log("\n🎬 Resending last movie campaign...\n");
 
     // ✅ Check Brevo config
-    if (!process.env.BREVO_API_KEY || !process.env.BREVO_EMAIL) {
+    if (!process.env.BREVO_API_KEY) {
       return res.status(400).json({
         success: false,
         message: "❌ Brevo credentials missing in .env file",
@@ -1228,48 +1195,13 @@ export const resendLastMovieCampaign = async (req, res) => {
 
     for (const user of subscribedUsers) {
       try {
+        const promo = buildMovieCampaignEmail(lastMovie, user.email);
         await brevoClient.sendTransacEmail({
           sender: EMAIL_SENDER,
           replyTo: EMAIL_REPLY_TO,
           to: [{ email: user.email }],
-          subject: `🎬 New Movie Released: ${lastMovie.title}`,
-          htmlContent: `
-            <div style="font-family: Arial; padding:20px; background:#f4f4f4">
-              <div style="max-width:600px; margin:auto; background:#fff; border-radius:10px; overflow:hidden">
-                <img src="${lastMovie.posters[0]}" style="width:100%" />
-                <div style="padding:20px">
-                  <h2>Movie: ${lastMovie.title}</h2>
-                  <p>Enjoy the show on <b>TAMIL MOVIE SWEDEN</b></p>
-
-                  <p style="text-align:center">
-                    <a href="https://tamilfilm.se/" target="_blank"
-                       style="padding:12px 24px; background:#e50914; color:#fff; border-radius:6px; text-decoration:none">
-                      Check the Movie
-                    </a>
-                  </p>
-
-                  ${
-                    lastMovie.trailer
-                      ? `<p style="text-align:center">
-                           <a href="${lastMovie.trailer}" target="_blank"
-                              style="padding:12px 24px; color:#e50914; font-weight:bold">
-                              Watch Trailer
-                           </a>
-                         </p>`
-                      : ""
-                  }
-
-                  <hr/>
-                  <p style="font-size:12px; text-align:center">
-                    Unsubscribe:
-                    <a href="https://sweden-main-now.onrender.com/campaignmail/unsubscribe?email=${user.email}">
-                      Click here
-                    </a>
-                  </p>
-                </div>
-              </div>
-            </div>
-          `,
+          subject: promo.subject,
+          htmlContent: promo.html,
         });
 
         sentCount++;

@@ -95,16 +95,8 @@ app.get('/api/test-direct', (req, res) => {
 // ✅ Test route
 app.get("/", (req, res) => res.send("Backend server running"));
 
-// ✅ Manual trigger route
-app.get("/test-reminder", async (req, res) => {
-  try {
-    await manualTriggerAutoReminder();
-    res.send("✅ Test reminder job executed successfully");
-  } catch (err) {
-    console.error(err);
-    res.status(500).send("❌ Test reminder failed");
-  }
-});
+// Manual reminder trigger route removed: it was public and could email every customer.
+// Use `node -e "import('./middlewares/autoReminder.js').then(m=>m.runReminderJob())"` after DB connect if needed.
 
 // ============================================
 // ✅ FIXED: Connect database and start server
